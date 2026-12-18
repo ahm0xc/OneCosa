@@ -14,7 +14,7 @@ import { createSeedState, loadPersisted, makeId, savePersisted } from "./lib/sta
 import { Header } from "./components/Header";
 import { Board } from "./components/Board";
 import { Composer } from "./components/Composer";
-import { ProjectDialog, TaskDialog } from "./components/Dialogs";
+import { ProjectDialog } from "./components/Dialogs";
 import "./styles.css";
 
 type ProjectDialogState =
@@ -119,7 +119,8 @@ export default function App() {
   const [composerFocusKey, setComposerFocusKey] = useState(0);
   const [drag, setDrag] = useState<TaskDragState | null>(null);
 
-  const [taskDialogId, setTaskDialogId] = useState<string | null>(null);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [editFocusKey, setEditFocusKey] = useState(0);
   const [projectDialog, setProjectDialog] = useState<ProjectDialogState>(null);
 
   const scrollColumnToTop = useCallback((column: ColumnId) => {
@@ -183,9 +184,14 @@ export default function App() {
       ? null
       : projects.find((project) => project.id === activeProjectId) ?? null;
 
-  const taskInDialog = taskDialogId
-    ? tasks.find((task) => task.id === taskDialogId) ?? null
+  const editingTask = editingTaskId
+    ? tasks.find((task) => task.id === editingTaskId && task.completedAt === null) ?? null
     : null;
+
+  // If the task being edited is completed or removed, leave edit mode.
+  useEffect(() => {
+    if (editingTaskId && !editingTask) setEditingTaskId(null);
+  }, [editingTaskId, editingTask]);
 
   const projectInDialog =
     projectDialog?.mode === "edit"
@@ -193,6 +199,12 @@ export default function App() {
       : null;
 
   const openCreateProject = () => setProjectDialog({ mode: "create" });
+
+  const openTaskEditor = (taskId: string) => {
+    setProjectDialog(null);
+    setEditingTaskId(taskId);
+    setEditFocusKey((value) => value + 1);
+  };
 
   const handleCreateTask = (input: { title: string; dueDate: string | null }) => {
     const title = input.title.trim();
@@ -284,7 +296,7 @@ export default function App() {
         ? bringToFront(previous, taskId, applyPatch)
         : previous.map((entry) => (entry.id === taskId ? applyPatch(entry) : entry)),
     );
-    setTaskDialogId(null);
+    setEditingTaskId(null);
     if (columnChanged) scrollColumnToTop(patch.column);
   };
 
@@ -353,7 +365,7 @@ export default function App() {
     if (!tasks.some((entry) => entry.id === taskId)) return;
 
     setTasks((previous) => previous.filter((entry) => entry.id !== taskId));
-    if (taskDialogId === taskId) setTaskDialogId(null);
+    if (editingTaskId === taskId) setEditingTaskId(null);
   };
 
   return (
@@ -375,29 +387,27 @@ export default function App() {
         today={today}
         activeProjectId={activeProjectId}
         activeProjectName={activeProject?.name ?? null}
+        editingTaskId={editingTask?.id ?? null}
         drag={drag}
         onDragStartTask={handleDragStartTask}
         onDragTarget={handleDragTarget}
         onDropTask={handleDropTask}
-        onEditTask={setTaskDialogId}
+        onEditTask={openTaskEditor}
         onCompleteTask={handleCompleteTask}
         onDeleteTask={handleDeleteTask}
         onMoveTask={handleMoveTask}
       />
 
-      <Composer today={today} onCreateTask={handleCreateTask} focusKey={composerFocusKey} />
-
-      {taskInDialog ? (
-        <TaskDialog
-          key={taskInDialog.id}
-          task={taskInDialog}
-          projects={projects}
-          today={today}
-          onClose={() => setTaskDialogId(null)}
-          onSave={handleSaveTask}
-          onDelete={handleDeleteTask}
-        />
-      ) : null}
+      <Composer
+        today={today}
+        projects={projects}
+        editingTask={editingTask}
+        editFocusKey={editFocusKey}
+        focusKey={composerFocusKey}
+        onCreateTask={handleCreateTask}
+        onSaveTask={handleSaveTask}
+        onCancelEdit={() => setEditingTaskId(null)}
+      />
 
       {projectDialog?.mode === "create" ? (
         <ProjectDialog

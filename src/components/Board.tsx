@@ -100,6 +100,7 @@ interface BoardProps {
   today: string;
   activeProjectId: string;
   activeProjectName: string | null;
+  editingTaskId: string | null;
   drag: TaskDragState | null;
   onDragStartTask: (taskId: string, sourceColumn: ColumnId, height: number) => void;
   onDragTarget: (target: DragTarget | null) => void;
@@ -116,6 +117,7 @@ export function Board({
   today,
   activeProjectId,
   activeProjectName,
+  editingTaskId,
   drag,
   onDragStartTask,
   onDragTarget,
@@ -188,6 +190,7 @@ export function Board({
             id={column}
             tasks={columnTasks}
             draggingTaskId={drag?.taskId ?? null}
+            editingTaskId={editingTaskId}
             projectsById={projectsById}
             today={today}
             showProject={showProject}
@@ -211,6 +214,7 @@ interface ColumnProps {
   id: ColumnId;
   tasks: Task[];
   draggingTaskId: string | null;
+  editingTaskId: string | null;
   projectsById: Map<string, Project>;
   today: string;
   showProject: boolean;
@@ -229,6 +233,7 @@ function Column({
   id,
   tasks,
   draggingTaskId,
+  editingTaskId,
   projectsById,
   today,
   showProject,
@@ -315,6 +320,7 @@ function Column({
           project={task.projectId ? projectsById.get(task.projectId) : undefined}
           today={today}
           showProject={showProject}
+          isEditing={task.id === editingTaskId}
           onEditTask={onEditTask}
           onCompleteTask={onCompleteTask}
           onDeleteTask={onDeleteTask}
@@ -378,6 +384,7 @@ interface TaskCardProps {
   project: Project | undefined;
   today: string;
   showProject: boolean;
+  isEditing: boolean;
   onEditTask: (taskId: string) => void;
   onCompleteTask: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
@@ -389,6 +396,7 @@ function TaskCard({
   project,
   today,
   showProject,
+  isEditing,
   onEditTask,
   onCompleteTask,
   onDeleteTask,
@@ -531,7 +539,9 @@ function TaskCard({
   return (
     <article
       ref={cardRef}
-      className={`card ${completing ? "is-completing" : ""}`.trim()}
+      className={`card ${completing ? "is-completing" : ""} ${
+        isEditing && !completing ? "is-editing" : ""
+      }`.trim()}
       data-task-id={task.id}
       tabIndex={0}
       aria-label={`${task.title}. Press Enter to edit, or drag to move.`}

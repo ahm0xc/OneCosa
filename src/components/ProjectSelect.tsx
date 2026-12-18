@@ -40,6 +40,7 @@ export function ProjectSelect({
   const choose = (projectId: string | null) => {
     setOpen(false);
     onChange(projectId);
+    window.requestAnimationFrame(() => buttonRef.current?.focus({ preventScroll: true }));
   };
 
   return (

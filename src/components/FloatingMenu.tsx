@@ -142,8 +142,9 @@ export function FloatingMenu({
 
     const handleResize = () => onCloseRef.current();
 
+    // Listen on window capture so Escape closes only the menu, before a dialog behind it.
     document.addEventListener("pointerdown", handlePointerDown, true);
-    document.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("keydown", handleKeyDown, true);
     if (closeOnScroll) {
       window.addEventListener("scroll", handleScroll, true);
       window.addEventListener("resize", handleResize);
@@ -157,7 +158,7 @@ export function FloatingMenu({
     return () => {
       window.cancelAnimationFrame(frame);
       document.removeEventListener("pointerdown", handlePointerDown, true);
-      document.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("keydown", handleKeyDown, true);
       if (closeOnScroll) {
         window.removeEventListener("scroll", handleScroll, true);
         window.removeEventListener("resize", handleResize);
