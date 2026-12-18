@@ -9,8 +9,16 @@ import type {
   TaskDragState,
   TaskPatch,
 } from "./types";
-import { classifyDate, dateKeyFromDate, relocateTask } from "./lib/dates";
+import { COLUMN_IDS, classifyDate, dateKeyFromDate, relocateTask } from "./lib/dates";
 import { createSeedState, loadPersisted, makeId, savePersisted } from "./lib/state";
+import {
+  playTaskCreated,
+  playTaskDeleted,
+  playTaskEditOpened,
+  playTaskMoved,
+  playTaskSaved,
+  warmTaskSounds,
+} from "./lib/sounds";
 import { Header } from "./components/Header";
 import { Board } from "./components/Board";
 import { Composer } from "./components/Composer";
@@ -158,6 +166,22 @@ export default function App() {
     };
   }, []);
 
+  // Unlock Web Audio on the first interaction so cues from native-menu callbacks can play.
+  useEffect(() => {
+    let warmed = false;
+    const warm = () => {
+      if (warmed) return;
+      warmed = true;
+      warmTaskSounds();
+    };
+    window.addEventListener("pointerdown", warm, true);
+    window.addEventListener("keydown", warm, true);
+    return () => {
+      window.removeEventListener("pointerdown", warm, true);
+      window.removeEventListener("keydown", warm, true);
+    };
+  }, []);
+
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
@@ -204,6 +228,7 @@ export default function App() {
     setProjectDialog(null);
     setEditingTaskId(taskId);
     setEditFocusKey((value) => value + 1);
+    playTaskEditOpened();
   };
 
   const handleCreateTask = (input: {
@@ -233,6 +258,7 @@ export default function App() {
 
     setTasks((previous) => [task, ...previous]);
     scrollColumnToTop(column);
+    playTaskCreated();
   };
 
   const handleSaveProject = (projectId: string | undefined, input: NewProjectInput) => {
@@ -301,6 +327,7 @@ export default function App() {
     );
     setEditingTaskId(null);
     if (columnChanged) scrollColumnToTop(patch.column);
+    playTaskSaved();
   };
 
   const handleMoveTask = (taskId: string, target: ColumnId) => {
@@ -311,6 +338,7 @@ export default function App() {
       bringToFront(previous, taskId, (entry) => relocateTask(entry, target, today)),
     );
     scrollColumnToTop(target);
+    playTaskMoved(COLUMN_IDS.indexOf(target) > COLUMN_IDS.indexOf(task.column) ? "forward" : "back");
   };
 
   const handleDragStartTask = (taskId: string, sourceColumn: ColumnId, height: number) => {
@@ -347,6 +375,25 @@ export default function App() {
   const handleDropTask = (taskId: string, target: DragTarget | null) => {
     setDrag(null);
     if (!target) return;
+
+    const task = visibleTasks.find((entry) => entry.id === taskId);
+    if (task) {
+      const sourceIndex = visibleTasks
+        .filter((entry) => entry.column === task.column)
+        .findIndex((entry) => entry.id === taskId);
+      const movedToOtherColumn = task.column !== target.columnId;
+      const movedWithinColumn = target.index !== sourceIndex;
+      if (movedToOtherColumn) {
+        playTaskMoved(
+          COLUMN_IDS.indexOf(target.columnId) > COLUMN_IDS.indexOf(task.column)
+            ? "forward"
+            : "back",
+        );
+      } else if (movedWithinColumn) {
+        playTaskMoved(target.index > sourceIndex ? "forward" : "back");
+      }
+    }
+
     setTasks((previous) => placeTaskAtTarget(previous, visibleTasks, taskId, target, today));
   };
 
@@ -369,6 +416,7 @@ export default function App() {
 
     setTasks((previous) => previous.filter((entry) => entry.id !== taskId));
     if (editingTaskId === taskId) setEditingTaskId(null);
+    playTaskDeleted();
   };
 
   return (

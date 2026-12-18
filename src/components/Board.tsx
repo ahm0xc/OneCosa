@@ -21,6 +21,7 @@ import {
 import type { ColumnId, DragTarget, Project, Task, TaskDragState } from "../types";
 import { COLUMN_IDS, COLUMN_LABEL, formatLongDate, formatShortDate } from "../lib/dates";
 import { showNativeTaskMenu } from "../lib/nativeTaskMenu";
+import { playTaskCompleted } from "../lib/sounds";
 import { FloatingMenu } from "./FloatingMenu";
 import { ProjectAvatar } from "./Brand";
 
@@ -560,6 +561,7 @@ function TaskCard({
   // Let the strike-through draw and the card animate out before actually completing it.
   const beginComplete = () => {
     if (completing) return;
+    playTaskCompleted();
     setMenuOpen(false);
     setCompleting(true);
     const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 660;

@@ -9,6 +9,7 @@
         "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "^3.2.2",
         "@fontsource-variable/geist": "^5.3.1",
         "@tauri-apps/api": "^2",
+        "cuelume": "^0.2.10",
         "lucide-react": "^1.94.0",
         "react": "^19.1.0",
         "react-dom": "^19.1.0",
@@ -103,6 +104,8 @@
     "bind-event-listener": ["bind-event-listener@3.0.0", "", {}, "sha512-PJvH288AWQhKs2v9zyfYdPzlPqf5bXbGMmhmUIY9x4dAUGIWgomO771oBQNwJnMQSnUIXhKu6sgzpBRXTlvb8Q=="],
 
     "csstype": ["csstype@3.2.4", "", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
+
+    "cuelume": ["cuelume@0.2.10", "", {}, "sha512-wl/sDgUXAz/1r2JBt1TzU3HofPvtcwsh7rOy+Q2C5niWFBq/dBrEeBt9PYziot/NtuHSEd1XVHPIWDracdx5WQ=="],
 
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
 
