@@ -1,0 +1,135 @@
+# OneCosa
+
+A calm, macOS-only task manager built around three fixed views: **Later**, **This Week**, and **Today**. The window has an opaque black-and-white background, and a floating composer sits above the board at the bottom center.
+
+Built with Tauri 2, React 19, TypeScript, and Vite. Drag and drop is handled by Atlassian's [Pragmatic drag and drop](https://github.com/atlassian/pragmatic-drag-and-drop), with its auto-scroll package for long columns.
+
+## What it does
+
+### Three fixed columns
+- **Later** — new tasks land here first. It holds undated ideas and anything scheduled beyond this week.
+- **This Week** — tasks dated after today but no later than Sunday.
+- **Today** — tasks dated today.
+
+The columns share the window background and are separated only by two soft hairline rules. Column titles use the small sans heading, and tasks sit directly on the background — no card fill or border, just light dashed rules with clear gaps between cards.
+
+Drag and drop uses [Pragmatic drag and drop](https://github.com/atlassian/pragmatic-drag-and-drop):
+- Drop a task at **any position** in any column — top, middle, bottom, or into an empty column.
+- Drag **up and down inside a column** to reorder it.
+- While dragging, the lifted card shows a solid card background and soft shadow (resting cards stay flat and transparent), and a dashed slot the height of the held card opens exactly where it will land. The column itself never highlights.
+- A long column auto-scrolls when the drag nears its top or bottom edge.
+- `Esc` or dropping outside the columns cancels without changing anything.
+- Clicking a card's `⋯` button or right-clicking the card opens the same **native macOS context menu** in the OneCosa app (Tauri's native menu API, not an HTML menu). It offers **Move to This Week / Today / Later** for the other columns, **Edit details**, **Mark complete**, and **Delete task**, separated into groups. A quick move places the task at the top of that column. In browser previews, where native menus are unavailable, the same actions appear in the built-in web menu at the button or pointer.
+
+Moving a task to another column keeps its date consistent with that column:
+- Moving to **Today** sets the due date to today.
+- Moving to **This Week** gives an undated task the first remaining day of this week.
+- Moving to **Later** clears a date that belonged to Today or This Week; far-future dates are kept as they are.
+
+### The date picker decides the column
+Every task can have an optional due date (set from the composer or from a card's edit dialog). Clicking the due-date field opens a custom calendar popover — Monday-first month grid, previous/next month arrows, today marked with an ink ring, the selected day filled black (white in dark mode), and **Today** / **Clear** shortcuts — rather than the browser's native date input; arrow keys move between days and Esc closes it.
+- Date is **today** → the task goes to **Today**.
+- Date is **later this week** → the task goes to **This Week**.
+- Date is **next week or beyond** → the task keeps its date and sits in **Later**.
+
+Weeks run Monday–Sunday in local time. On a Sunday there is no later day left in the current week, so a date picker selection can only produce Today or Later; dragging a task into This Week still works and leaves it undated until you give it a date.
+
+### Projects
+- A project groups tasks. Tasks can also have **No project**.
+- The project filter and switcher live in the **title bar**, beside the traffic lights. It is one row of icon-only buttons: an **All tasks** icon, then each project's logo image. A project without a logo shows a single dot of its monochrome color instead.
+- The active icon (All tasks or a project) gets a **light neutral fill with no outline**, never a bold or accent-colored fill.
+- Hovering or keyboard-focusing any title-bar icon shows its name in a **zero-delay tooltip** (custom portaled tooltip, not the delayed native one). When the strip overflows, it scrolls horizontally and keeps the active icon in view.
+- Selecting a project filters the board **and** sets the project for new tasks from the composer. Selecting **All tasks** filters nothing and makes new tasks unassigned (**No project**).
+- The project filter icons and the `+` new-project button are compact 26px squares centered with the traffic lights; there is no extra `⋯` button beside `+`.
+- Right-clicking a project icon opens a context menu with **Edit project…**, **New project…**, and **Delete project…**; right-clicking the **All tasks** icon offers **New project…**. These use the native macOS menu in the Tauri app and a web menu in browser previews.
+- The `+` icon in the title bar opens the **New project** dialog for name, logo, and color, then selects the new project.
+- Each project can have its own **logo** — uploaded as PNG, JPG, SVG, or WebP, or dropped onto the logo well in the project dialog. Logos are the only images in the app; tasks do not support images.
+- Uploaded raster logos are center-cropped to a 256px square WebP so they stay sharp and compact. SVG logos stay vector. The maximum file size is 8 MB (512 KB for SVG).
+- A project also has a monochrome color (Ink, Charcoal, Graphite, Pewter, Ash, or Silver) shown on its swatches and as the dot in the title bar when it has no logo (the logo replaces the dot once uploaded).
+- Use **Edit project…** from a project's right-click menu to rename it, replace/remove its logo, or change its color; **Delete project…** opens the delete confirmation. Deleting a project never deletes its tasks; they stay on the board under No project.
+
+### Composer
+The compact floating bar at the bottom center has one job: adding tasks. Its width tracks the middle column plus 24px (`(100vw - 48px) / 3 + 24px`), so it stays slightly wider than the column at every window size; it is clamped to a 324px minimum, with 28px corners. Its top row is the title field; its lower row holds a round ghost due-date button (calendar icon; it turns solid ink when a date is chosen, with no inline cancel button — clear the date from the calendar popover's **Clear** button) and a full-round **Create** pill on the right.
+
+There is no project picker in the composer: new tasks take the project selected in the title-bar filter, or **No project** when **All tasks** is selected.
+
+Press Enter or **Create** to add the task. The date resets after each add, and focus returns to the title field.
+
+`⌘K` focuses the composer from anywhere in the app.
+
+### Finishing and tidying
+- Click the circle on a card (or use **Mark complete** in its menu) to complete it. The title is struck through with a sweeping line, then the card fades and collapses out before it is removed.
+- Deleting a task removes it immediately. Creating, completing, moving, and deleting tasks or projects all finish quietly — no toast notifications appear.
+- Click a card to edit its title, project, or due date. `Esc` closes dialogs and menus.
+
+The title bar holds only the project filter icons and the `+` new-project button. It has no app name, brand icon, date, progress meter, Done button, or extra edit button; the empty area to the right stays a draggable strip. Project actions live in the project filter's right-click menu.
+
+## First launch
+
+On first launch OneCosa includes **A fresh start**, a project with seven ordinary starter tasks — five grouped under the project and two left unassigned. Edit or complete them, or delete the project to clear it; deleting the project keeps the tasks as unassigned tasks.
+
+All data stays on the Mac in the webview's local storage (`onecosa.state.v1`; data saved under the old `morrow.state.v1` key is migrated on load). Nothing is sent over the network.
+
+## Development
+
+Requirements: macOS 13 or newer, Xcode Command Line Tools, Rust, and Bun.
+
+```bash
+bun install
+bun run tauri dev
+```
+
+Type-check and build the frontend only:
+
+```bash
+bun run build
+```
+
+Build the release `.app` and `.dmg`:
+
+```bash
+bun run tauri build
+```
+
+Artifacts are written to `src-tauri/target/release/bundle/macos/OneCosa.app` and `src-tauri/target/release/bundle/dmg/`.
+
+## Native window details
+
+The macOS window is configured in `src-tauri/tauri.conf.json` with bundle identifier `io.somossa.onecosa`:
+
+- `transparent: false`, `titleBarStyle: "Overlay"`, `hiddenTitle: true`, and custom traffic-light placement give a frameless-feeling header on a normal opaque window while keeping real macOS window controls and drag regions.
+- There is no native vibrancy, desktop blur, or glass effect: the window background is a solid black-and-white tone (`#ffffff` light, `#161616` dark) that fills the frame. Soft alpha tints are only used for separators, hover states, and small controls layered over that opaque surface, and the composer is solid rather than blurred.
+- The interface uses Geist Sans everywhere (no serif faces), a black-and-white neutral ramp, and one high-contrast ink accent (black in light mode, white in dark mode) reserved for primary actions and date emphasis. Columns have no backgrounds of their own.
+- `dragDropEnabled: false` lets the webview handle HTML5 drag-and-drop, which powers both dragging cards between columns and dropping logo files onto the uploader.
+- Only `.app` and `.dmg` bundle targets are configured, so the app is built for macOS only.
+
+Light and dark appearances are both supported and follow the system setting.
+
+## Project layout
+
+```
+src/
+  App.tsx                 app state, persistence, task/project actions
+  styles.css              design tokens, opaque background, layout, motion
+  types.ts                Project, Task, and Column types
+  lib/dates.ts            local-date helpers and the date ↔ column rules
+  lib/state.ts            local storage, starter data, logo processing
+  lib/nativeMenu.ts       native macOS NSMenu helper (Tauri) with web fallback
+  lib/nativeTaskMenu.ts   task card menu entries (three-dot button, right-click)
+  components/
+    Header.tsx            title-bar project filter, context menu, New project
+    Tooltip.tsx           zero-delay portaled tooltip
+    Board.tsx             fixed columns, cards, Pragmatic drag/drop, landing slot
+    Composer.tsx          floating task composer (title, due-date ghost icon, Create)
+    Dialogs.tsx           task edit, project create/edit, and delete confirm
+    DateField.tsx         custom calendar popover for due dates (chip + composer icon)
+    ProjectSelect.tsx     project dropdown with logos and New project
+    LogoUploader.tsx      project logo upload / drop well
+    ColorSwatches.tsx     project color picker
+    FloatingMenu.tsx      portal-based anchored menus
+    Modal.tsx             focus-trapped dialog shell
+    Brand.tsx             project avatars
+src-tauri/
+  tauri.conf.json         window material, title bar, bundle config
+  src/lib.rs              minimal Tauri entry point
+```

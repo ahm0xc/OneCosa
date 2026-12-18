@@ -1,0 +1,683 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import {
+  draggable,
+  dropTargetForElements,
+  monitorForElements,
+} from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter";
+import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
+import { combine } from "@atlaskit/pragmatic-drag-and-drop/utils/combine";
+import {
+  CalendarDays,
+  CalendarRange,
+  Check,
+  CircleCheck,
+  MoonStar,
+  MoreHorizontal,
+  Pencil,
+  Sun,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
+import type { ColumnId, DragTarget, Project, Task, TaskDragState } from "../types";
+import { COLUMN_IDS, COLUMN_LABEL, formatLongDate, formatShortDate } from "../lib/dates";
+import { showNativeTaskMenu } from "../lib/nativeTaskMenu";
+import { FloatingMenu } from "./FloatingMenu";
+import { ProjectAvatar } from "./Brand";
+
+interface ColumnMeta {
+  label: string;
+  icon: LucideIcon;
+  emptyTitle: string;
+  emptyCopy: string;
+  filteredEmptyCopy: string;
+}
+
+const COLUMN_META: Record<ColumnId, ColumnMeta> = {
+  later: {
+    label: COLUMN_LABEL.later,
+    icon: MoonStar,
+    emptyTitle: "Nothing parked here",
+    emptyCopy: "New tasks land here first — drag one out when you're ready",
+    filteredEmptyCopy: "New tasks for this project land here first",
+  },
+  week: {
+    label: COLUMN_LABEL.week,
+    icon: CalendarRange,
+    emptyTitle: "Nothing planned this week",
+    emptyCopy: "Drag a task here, or give it a date before Sunday",
+    filteredEmptyCopy: "Drag a task in, or pick a date before Sunday",
+  },
+  today: {
+    label: COLUMN_LABEL.today,
+    icon: Sun,
+    emptyTitle: "Today is wide open",
+    emptyCopy: "Drag a task here to make it today's focus",
+    filteredEmptyCopy: "Drag a task here to make it today's focus",
+  },
+};
+
+function isColumnId(value: unknown): value is ColumnId {
+  return value === "later" || value === "week" || value === "today";
+}
+
+interface DragLocationLike {
+  input: { clientY: number };
+  dropTargets: Array<{ element: Element; data: Record<string | symbol, unknown> }>;
+}
+
+/**
+ * Finds the column under the pointer and turns the pointer's Y position into an insertion
+ * index among that column's cards (the dragged card is not rendered while dragging).
+ */
+function getDropTargetAtLocation(location: DragLocationLike, draggingTaskId: string): DragTarget | null {
+  const columnRecord = location.dropTargets.find((target) => target.data.type === "column");
+  if (!columnRecord) return null;
+
+  const columnId = columnRecord.data.columnId;
+  if (!isColumnId(columnId)) return null;
+
+  const columnElement = columnRecord.element;
+  const cards = Array.from(
+    columnElement.querySelectorAll<HTMLElement>(".column-list .card[data-task-id]"),
+  ).filter((card) => card.dataset.taskId !== draggingTaskId);
+  const pointerY = location.input.clientY;
+
+  let index = cards.length;
+  for (let position = 0; position < cards.length; position += 1) {
+    const rect = cards[position].getBoundingClientRect();
+    if (pointerY < rect.top + rect.height / 2) {
+      index = position;
+      break;
+    }
+  }
+
+  return { columnId, index };
+}
+
+interface BoardProps {
+  tasks: Task[];
+  projects: Project[];
+  today: string;
+  activeProjectId: string;
+  activeProjectName: string | null;
+  drag: TaskDragState | null;
+  onDragStartTask: (taskId: string, sourceColumn: ColumnId, height: number) => void;
+  onDragTarget: (target: DragTarget | null) => void;
+  onDropTask: (taskId: string, target: DragTarget | null) => void;
+  onEditTask: (taskId: string) => void;
+  onCompleteTask: (taskId: string) => void;
+  onDeleteTask: (taskId: string) => void;
+  onMoveTask: (taskId: string, column: ColumnId) => void;
+}
+
+export function Board({
+  tasks,
+  projects,
+  today,
+  activeProjectId,
+  activeProjectName,
+  drag,
+  onDragStartTask,
+  onDragTarget,
+  onDropTask,
+  onEditTask,
+  onCompleteTask,
+  onDeleteTask,
+  onMoveTask,
+}: BoardProps) {
+  const projectsById = new Map(projects.map((project) => [project.id, project]));
+  const showProject = activeProjectId === "all";
+  const isFiltered = activeProjectId !== "all";
+
+  // Pragmatic drag-and-drop monitor: one place that follows the drag from start to finish.
+  const handlersRef = useRef({ onDragStartTask, onDragTarget, onDropTask });
+  handlersRef.current = { onDragStartTask, onDragTarget, onDropTask };
+
+  useEffect(() => {
+    return monitorForElements({
+      onDragStart: ({ source }) => {
+        if (source.data.type !== "task") return;
+        const taskId = source.data.taskId;
+        const sourceColumn = source.data.columnId;
+        if (typeof taskId !== "string" || !isColumnId(sourceColumn)) return;
+        const height = Math.round(source.element.getBoundingClientRect().height);
+        handlersRef.current.onDragStartTask(taskId, sourceColumn, height);
+      },
+      onDrag: ({ source, location }) => {
+        if (source.data.type !== "task") return;
+        const taskId = source.data.taskId;
+        if (typeof taskId !== "string") return;
+        handlersRef.current.onDragTarget(getDropTargetAtLocation(location.current, taskId));
+      },
+      onDropTargetChange: ({ source, location }) => {
+        if (source.data.type !== "task") return;
+        const taskId = source.data.taskId;
+        if (typeof taskId !== "string") return;
+        handlersRef.current.onDragTarget(getDropTargetAtLocation(location.current, taskId));
+      },
+      onDrop: ({ source, location }) => {
+        if (source.data.type !== "task") return;
+        const taskId = source.data.taskId;
+        if (typeof taskId !== "string") return;
+        handlersRef.current.onDropTask(taskId, getDropTargetAtLocation(location.current, taskId));
+      },
+    });
+  }, []);
+
+  const tasksByColumn: Record<ColumnId, Task[]> = {
+    later: [],
+    week: [],
+    today: [],
+  };
+
+  for (const task of tasks) {
+    tasksByColumn[task.column].push(task);
+  }
+
+  const placeholderHeight = drag?.height ?? null;
+
+  return (
+    <main className="board" aria-label="Task board">
+      {COLUMN_IDS.map((column) => {
+        const columnTasks = tasksByColumn[column];
+        const placeholderIndex = drag?.target?.columnId === column ? drag.target.index : null;
+
+        return (
+          <Column
+            key={column}
+            id={column}
+            tasks={columnTasks}
+            draggingTaskId={drag?.taskId ?? null}
+            projectsById={projectsById}
+            today={today}
+            showProject={showProject}
+            isFiltered={isFiltered}
+            filterName={activeProjectName ?? "this project"}
+            filterKey={activeProjectId}
+            placeholderIndex={placeholderIndex}
+            placeholderHeight={placeholderHeight}
+            onEditTask={onEditTask}
+            onCompleteTask={onCompleteTask}
+            onDeleteTask={onDeleteTask}
+            onMoveTask={onMoveTask}
+          />
+        );
+      })}
+    </main>
+  );
+}
+
+interface ColumnProps {
+  id: ColumnId;
+  tasks: Task[];
+  draggingTaskId: string | null;
+  projectsById: Map<string, Project>;
+  today: string;
+  showProject: boolean;
+  isFiltered: boolean;
+  filterName: string;
+  filterKey: string;
+  placeholderIndex: number | null;
+  placeholderHeight: number | null;
+  onEditTask: (taskId: string) => void;
+  onCompleteTask: (taskId: string) => void;
+  onDeleteTask: (taskId: string) => void;
+  onMoveTask: (taskId: string, column: ColumnId) => void;
+}
+
+function Column({
+  id,
+  tasks,
+  draggingTaskId,
+  projectsById,
+  today,
+  showProject,
+  isFiltered,
+  filterName,
+  filterKey,
+  placeholderIndex,
+  placeholderHeight,
+  onEditTask,
+  onCompleteTask,
+  onDeleteTask,
+  onMoveTask,
+}: ColumnProps) {
+  const meta = COLUMN_META[id];
+  const Icon = meta.icon;
+  const headingId = `column-heading-${id}`;
+  const listRef = useRef<HTMLDivElement>(null);
+  const columnRef = useRef<HTMLElement>(null);
+
+  // A new project filter starts each column at the top of its list.
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [filterKey]);
+
+  // The whole column is a drop target; the pointer position decides the landing index.
+  // The list also scrolls automatically when a drag nears its top or bottom edge.
+  useEffect(() => {
+    const element = columnRef.current;
+    const list = listRef.current;
+    if (!element || !list) return;
+
+    return combine(
+      dropTargetForElements({
+        element,
+        getData: () => ({ type: "column", columnId: id }),
+        canDrop: ({ source }) => source.data.type === "task",
+      }),
+      autoScrollForElements({
+        element: list,
+        canScroll: ({ source }) => source.data.type === "task",
+      }),
+    );
+  }, [id]);
+
+  const visibleCount = draggingTaskId
+    ? tasks.filter((task) => task.id !== draggingTaskId).length
+    : tasks.length;
+  const showPlaceholder = placeholderIndex !== null && placeholderHeight !== null;
+  const safePlaceholderIndex = showPlaceholder
+    ? Math.max(0, Math.min(placeholderIndex, visibleCount))
+    : -1;
+
+  const rows: ReactNode[] = [];
+  let visibleIndex = 0;
+
+  for (const task of tasks) {
+    const isDragOrigin = task.id === draggingTaskId;
+
+    if (!isDragOrigin && showPlaceholder && visibleIndex === safePlaceholderIndex) {
+      rows.push(
+        <li
+          key="__drop-placeholder__"
+          className="drop-placeholder"
+          style={{ height: placeholderHeight ?? undefined }}
+          aria-hidden="true"
+        />,
+      );
+    }
+
+    rows.push(
+      <li
+        key={task.id}
+        className={[
+          "card-slot",
+          isDragOrigin ? "is-drag-origin" : "",
+          !isDragOrigin && visibleIndex > 0 ? "has-separator" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        aria-hidden={isDragOrigin || undefined}
+      >
+        <TaskCard
+          task={task}
+          project={task.projectId ? projectsById.get(task.projectId) : undefined}
+          today={today}
+          showProject={showProject}
+          onEditTask={onEditTask}
+          onCompleteTask={onCompleteTask}
+          onDeleteTask={onDeleteTask}
+          onMoveTask={onMoveTask}
+        />
+      </li>,
+    );
+
+    if (!isDragOrigin) visibleIndex += 1;
+  }
+
+  if (showPlaceholder && safePlaceholderIndex === visibleIndex) {
+    rows.push(
+      <li
+        key="__drop-placeholder__"
+        className="drop-placeholder"
+        style={{ height: placeholderHeight ?? undefined }}
+        aria-hidden="true"
+      />,
+    );
+  }
+
+  const showEmpty = visibleCount === 0 && !showPlaceholder;
+
+  return (
+    <section ref={columnRef} className={`column column-${id}`} aria-labelledby={headingId}>
+      <header className="column-head">
+        <div className="column-title-row">
+          <h2 id={headingId}>{meta.label}</h2>
+          <span
+            className="column-count"
+            aria-label={`${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
+          >
+            {tasks.length}
+          </span>
+        </div>
+      </header>
+
+      <div className="column-list" ref={listRef}>
+        {showEmpty ? (
+          <div className="empty-state">
+            <span className="empty-icon" aria-hidden="true">
+              <Icon size={20} strokeWidth={1.5} />
+            </span>
+            <p className="empty-title">
+              {isFiltered ? `Nothing here for ${filterName} yet` : meta.emptyTitle}
+            </p>
+            <p className="empty-copy">
+              {isFiltered ? meta.filteredEmptyCopy : meta.emptyCopy}
+            </p>
+          </div>
+        ) : null}
+        {rows.length > 0 ? <ul className="card-list">{rows}</ul> : null}
+      </div>
+    </section>
+  );
+}
+
+interface TaskCardProps {
+  task: Task;
+  project: Project | undefined;
+  today: string;
+  showProject: boolean;
+  onEditTask: (taskId: string) => void;
+  onCompleteTask: (taskId: string) => void;
+  onDeleteTask: (taskId: string) => void;
+  onMoveTask: (taskId: string, column: ColumnId) => void;
+}
+
+function TaskCard({
+  task,
+  project,
+  today,
+  showProject,
+  onEditTask,
+  onCompleteTask,
+  onDeleteTask,
+  onMoveTask,
+}: TaskCardProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
+  const [completing, setCompleting] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+  const draggedRef = useRef(false);
+  const completionTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (completionTimer.current !== null) window.clearTimeout(completionTimer.current);
+    };
+  }, []);
+
+  // Let the strike-through draw and the card animate out before actually completing it.
+  const beginComplete = () => {
+    if (completing) return;
+    setMenuOpen(false);
+    setCompleting(true);
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 660;
+    completionTimer.current = window.setTimeout(() => {
+      completionTimer.current = null;
+      onCompleteTask(task.id);
+    }, delay);
+  };
+
+  // Register the card with Pragmatic drag-and-drop. Callbacks only touch refs/setters,
+  // so the registration can stay stable while a drag is in progress.
+  useEffect(() => {
+    const element = cardRef.current;
+    if (!element) return;
+
+    const cleanup = draggable({
+      element,
+      getInitialData: () => ({ type: "task", taskId: task.id, columnId: task.column }),
+      onGenerateDragPreview: () => {
+        // Only the browser's drag image gets a card background; resting cards stay flat.
+        element.classList.add("is-dragging");
+      },
+      onDragStart: () => {
+        draggedRef.current = true;
+        setMenuOpen(false);
+      },
+      onDrop: () => {
+        element.classList.remove("is-dragging");
+        window.setTimeout(() => {
+          draggedRef.current = false;
+        }, 0);
+      },
+    });
+
+    return () => {
+      cleanup();
+      element.classList.remove("is-dragging");
+    };
+  }, [task.id, task.column]);
+
+  const overdue = task.dueDate !== null && task.dueDate < today;
+  const dueToday = task.dueDate === today;
+  const projectLabel = project ? project.name : "";
+  const showMeta = (showProject && project !== undefined) || task.dueDate !== null;
+  const moveTargets = COLUMN_IDS.filter((column) => column !== task.column);
+
+  const handleClick = (event: MouseEvent<HTMLElement>) => {
+    if (draggedRef.current) return;
+    if (event.ctrlKey) return; // macOS Control-click opens the context menu instead
+    if ((event.target as HTMLElement).closest("button")) return;
+    onEditTask(task.id);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onEditTask(task.id);
+    }
+  };
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setMenuPoint(null);
+  };
+
+  const openTaskMenu = (
+    x: number,
+    y: number,
+    fallbackAnchor: HTMLElement | null,
+    fallbackPoint: { x: number; y: number },
+  ) => {
+    // Native macOS menu inside Tauri; web previews fall back to FloatingMenu.
+    void showNativeTaskMenu({
+      moveTargets,
+      x,
+      y,
+      onMove: (column) => onMoveTask(task.id, column),
+      onEdit: () => onEditTask(task.id),
+      onComplete: beginComplete,
+      onDelete: () => onDeleteTask(task.id),
+    }).then((shown) => {
+      if (!shown) {
+        setMenuAnchor(fallbackAnchor);
+        setMenuPoint(fallbackAnchor ? null : fallbackPoint);
+        setMenuOpen(true);
+      }
+    });
+  };
+
+  const handleMenuButtonClick = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    const button = event.currentTarget;
+
+    if (menuOpen) {
+      closeMenu();
+      return;
+    }
+
+    const rect = button.getBoundingClientRect();
+    const fromPointer = event.detail > 0;
+    const x = fromPointer ? event.clientX : rect.left;
+    const y = fromPointer ? event.clientY : rect.bottom + 4;
+
+    openTaskMenu(x, y, button, { x, y });
+  };
+
+  const handleContextMenu = (event: MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (completing) return;
+
+    const point = { x: event.clientX, y: event.clientY };
+    closeMenu();
+    openTaskMenu(point.x, point.y, null, point);
+  };
+
+  return (
+    <article
+      ref={cardRef}
+      className={`card ${completing ? "is-completing" : ""}`.trim()}
+      data-task-id={task.id}
+      tabIndex={0}
+      aria-label={`${task.title}. Press Enter to edit, or drag to move.`}
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      onContextMenu={handleContextMenu}
+    >
+      <div className="card-main">
+        <button
+          type="button"
+          className="card-check"
+          aria-label={`Mark "${task.title}" complete`}
+          title="Mark complete"
+          onClick={(event) => {
+            event.stopPropagation();
+            beginComplete();
+          }}
+        >
+          <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+
+        <div className="card-body">
+          <p className="card-title">
+            <span className="card-title-text">{task.title}</span>
+          </p>
+
+          {showMeta ? (
+            <div className="card-meta">
+              {showProject && project ? (
+                <span className="meta-project" title={`Project: ${projectLabel}`}>
+                  <ProjectAvatar
+                    name={project.name}
+                    color={project.color}
+                    logo={project.logo}
+                    size={16}
+                  />
+                  <span className="meta-project-name">{project.name}</span>
+                </span>
+              ) : null}
+
+              {task.dueDate ? (
+                <span
+                  className={`meta-date ${overdue ? "is-overdue" : dueToday ? "is-today" : ""}`.trim()}
+                  title={`${overdue ? "Overdue" : "Due"} ${formatLongDate(task.dueDate)}`}
+                >
+                  <CalendarDays size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>{formatShortDate(task.dueDate, today)}</span>
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        <button
+          type="button"
+          className="card-menu-button"
+          aria-label={`More actions for "${task.title}"`}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          title="More actions"
+          onClick={handleMenuButtonClick}
+        >
+          <MoreHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+
+      <FloatingMenu
+        open={menuOpen}
+        anchorEl={menuAnchor}
+        anchorPoint={menuPoint}
+        onClose={closeMenu}
+        align={menuAnchor ? "end" : "start"}
+        width={216}
+        ariaLabel={`Actions for ${task.title}`}
+      >
+        <div className="menu-label">Move to</div>
+        {moveTargets.map((column) => {
+          const TargetIcon = COLUMN_META[column].icon;
+          return (
+            <button
+              key={column}
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                closeMenu();
+                onMoveTask(task.id, column);
+              }}
+            >
+              <span className="menu-leading" aria-hidden="true">
+                <TargetIcon size={16} strokeWidth={1.5} />
+              </span>
+              <span className="menu-item-label">Move to {COLUMN_LABEL[column]}</span>
+            </button>
+          );
+        })}
+
+        <div className="menu-separator" role="separator" />
+
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-item"
+          onClick={() => {
+            closeMenu();
+            onEditTask(task.id);
+          }}
+        >
+          <span className="menu-leading" aria-hidden="true">
+            <Pencil size={16} strokeWidth={1.5} />
+          </span>
+          <span className="menu-item-label">Edit details</span>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-item"
+          onClick={() => {
+            closeMenu();
+            beginComplete();
+          }}
+        >
+          <span className="menu-leading" aria-hidden="true">
+            <CircleCheck size={16} strokeWidth={1.5} />
+          </span>
+          <span className="menu-item-label">Mark complete</span>
+        </button>
+
+        <div className="menu-separator" role="separator" />
+
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-item menu-item-danger"
+          onClick={() => {
+            closeMenu();
+            onDeleteTask(task.id);
+          }}
+        >
+          <span className="menu-leading" aria-hidden="true">
+            <Trash2 size={16} strokeWidth={1.5} />
+          </span>
+          <span className="menu-item-label">Delete task</span>
+        </button>
+      </FloatingMenu>
+    </article>
+  );
+}
