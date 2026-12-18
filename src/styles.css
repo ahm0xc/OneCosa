@@ -462,14 +462,25 @@ img {
   background: var(--scroll-thumb);
 }
 
-/* Landing slot shown at the exact insertion point while dragging */
-.drop-placeholder {
+/* Invisible spacer that opens space at the exact insertion point while dragging */
+.drop-slot {
   flex: none;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* Visible landing anchor, positioned over the spacer and animated between slots */
+.drop-anchor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 5;
   box-sizing: border-box;
   border: 1.5px dashed var(--accent);
   border-radius: 12px;
   background: var(--accent-soft);
   pointer-events: none;
+  will-change: transform, width, height;
 }
 
 .empty-state {

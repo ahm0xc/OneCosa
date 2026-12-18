@@ -177,6 +177,7 @@ export function Board({
   }
 
   const placeholderHeight = drag?.height ?? null;
+  const anchorActive = drag !== null && drag.target !== null;
 
   return (
     <main className="board" aria-label="Task board">
@@ -206,8 +207,146 @@ export function Board({
           />
         );
       })}
+      <DragAnchor active={anchorActive} />
     </main>
   );
+}
+
+interface AnchorRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+function lerpRect(from: AnchorRect, to: AnchorRect, progress: number): AnchorRect {
+  return {
+    left: from.left + (to.left - from.left) * progress,
+    top: from.top + (to.top - from.top) * progress,
+    width: from.width + (to.width - from.width) * progress,
+    height: from.height + (to.height - from.height) * progress,
+  };
+}
+
+const ANCHOR_TWEEN_MS = 220;
+const easeOutCubic = (progress: number) => 1 - Math.pow(1 - progress, 3);
+
+/**
+ * The visible landing anchor. It sits in a fixed overlay and follows the invisible layout
+ * spacer every frame, so it glides between slots and columns instead of jumping. Scroll
+ * movement is tracked directly; only a change of target slot starts a short tween.
+ */
+function DragAnchor({ active }: { active: boolean }) {
+  const anchorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = anchorRef.current;
+    if (!element) return;
+
+    if (!active) {
+      element.style.display = "none";
+      return;
+    }
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let frame = 0;
+    let initialized = false;
+    let lastKey = "";
+    let visual: AnchorRect | null = null;
+    let tweenFrom: AnchorRect | null = null;
+    let tweenStart = 0;
+
+    const applyClip = (slot: HTMLElement, rect: AnchorRect) => {
+      const list = slot.closest<HTMLElement>(".column-list");
+      if (!list) {
+        element.style.clipPath = "";
+        return;
+      }
+      const bounds = list.getBoundingClientRect();
+      const top = Math.max(0, bounds.top - rect.top);
+      const right = Math.max(0, rect.left + rect.width - bounds.right);
+      const bottom = Math.max(0, rect.top + rect.height - bounds.bottom);
+      const left = Math.max(0, bounds.left - rect.left);
+      if (top + bottom >= rect.height || left + right >= rect.width) {
+        element.style.visibility = "hidden";
+      } else {
+        element.style.visibility = "visible";
+        element.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+      }
+    };
+
+    const tick = (now: number) => {
+      const slot = document.querySelector<HTMLElement>(".drop-slot");
+      if (!slot) {
+        initialized = false;
+        visual = null;
+        tweenFrom = null;
+        tweenStart = 0;
+        element.style.display = "none";
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+
+      const slotRect = slot.getBoundingClientRect();
+      const target: AnchorRect = {
+        left: slotRect.left,
+        top: slotRect.top,
+        width: slotRect.width,
+        height: slotRect.height,
+      };
+      const key = slot.dataset.slotKey ?? "";
+
+      if (!initialized) {
+        initialized = true;
+        lastKey = key;
+        visual = target;
+        tweenFrom = null;
+        tweenStart = 0;
+      } else if (key !== lastKey) {
+        lastKey = key;
+        if (!reduceMotion && visual) {
+          tweenFrom = visual;
+          tweenStart = now;
+        } else {
+          tweenFrom = null;
+          tweenStart = 0;
+        }
+      }
+
+      let drawn = target;
+      if (tweenFrom) {
+        const progress = Math.min(1, (now - tweenStart) / ANCHOR_TWEEN_MS);
+        if (progress >= 1) {
+          tweenFrom = null;
+          tweenStart = 0;
+        } else {
+          drawn = lerpRect(tweenFrom, target, easeOutCubic(progress));
+        }
+      }
+      visual = drawn;
+
+      element.style.display = "block";
+      element.style.transform = `translate3d(${drawn.left}px, ${drawn.top}px, 0)`;
+      element.style.width = `${drawn.width}px`;
+      element.style.height = `${drawn.height}px`;
+      if (tweenFrom) {
+        element.style.clipPath = "";
+        element.style.visibility = "visible";
+      } else {
+        applyClip(slot, drawn);
+      }
+
+      frame = requestAnimationFrame(tick);
+    };
+
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      element.style.display = "none";
+    };
+  }, [active]);
+
+  return <div ref={anchorRef} className="drop-anchor" style={{ display: "none" }} aria-hidden="true" />;
 }
 
 interface ColumnProps {
@@ -295,8 +434,9 @@ function Column({
     if (!isDragOrigin && showPlaceholder && visibleIndex === safePlaceholderIndex) {
       rows.push(
         <li
-          key="__drop-placeholder__"
-          className="drop-placeholder"
+          key="__drop-slot__"
+          className="drop-slot"
+          data-slot-key={`${id}:${safePlaceholderIndex}`}
           style={{ height: placeholderHeight ?? undefined }}
           aria-hidden="true"
         />,
@@ -335,8 +475,9 @@ function Column({
   if (showPlaceholder && safePlaceholderIndex === visibleIndex) {
     rows.push(
       <li
-        key="__drop-placeholder__"
-        className="drop-placeholder"
+        key="__drop-slot__"
+        className="drop-slot"
+        data-slot-key={`${id}:${safePlaceholderIndex}`}
         style={{ height: placeholderHeight ?? undefined }}
         aria-hidden="true"
       />,

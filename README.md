@@ -16,7 +16,7 @@ The columns share the window background and are separated only by two soft hairl
 Drag and drop uses [Pragmatic drag and drop](https://github.com/atlassian/pragmatic-drag-and-drop):
 - Drop a task at **any position** in any column — top, middle, bottom, or into an empty column.
 - Drag **up and down inside a column** to reorder it.
-- While dragging, the lifted card shows a solid card background and soft shadow (resting cards stay flat and transparent), and a dashed slot the height of the held card opens exactly where it will land. The column itself never highlights.
+- While dragging, the lifted card shows a solid card background and soft shadow (resting cards stay flat and transparent), and a dashed anchor the height of the held card marks exactly where it will land between rows or in an empty column. The anchor glides smoothly between slots and across columns as the target changes. The column itself never highlights.
 - A long column auto-scrolls when the drag nears its top or bottom edge.
 - `Esc` or dropping outside the columns cancels without changing anything.
 - Clicking a card's `⋯` button or right-clicking the card opens the same **native macOS context menu** in the OneCosa app (Tauri's native menu API, not an HTML menu). It offers **Move to This Week / Today / Later** for the other columns, **Edit details**, **Mark complete**, and **Delete task**, separated into groups. A quick move places the task at the top of that column. In browser previews, where native menus are unavailable, the same actions appear in the built-in web menu at the button or pointer.
