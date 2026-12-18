@@ -206,14 +206,17 @@ export default function App() {
     setEditFocusKey((value) => value + 1);
   };
 
-  const handleCreateTask = (input: { title: string; dueDate: string | null }) => {
+  const handleCreateTask = (input: {
+    title: string;
+    projectId: string | null;
+    dueDate: string | null;
+  }) => {
     const title = input.title.trim();
     if (!title) return;
 
-    // The title-bar project filter is the switcher: All tasks means No project.
     const projectId =
-      activeProjectId !== "all" && projects.some((project) => project.id === activeProjectId)
-        ? activeProjectId
+      input.projectId && projects.some((project) => project.id === input.projectId)
+        ? input.projectId
         : null;
     const dueDate = input.dueDate;
     const column: ColumnId = dueDate ? classifyDate(dueDate, today) : "later";
@@ -404,9 +407,11 @@ export default function App() {
         editingTask={editingTask}
         editFocusKey={editFocusKey}
         focusKey={composerFocusKey}
+        defaultProjectId={activeProject?.id ?? null}
         onCreateTask={handleCreateTask}
         onSaveTask={handleSaveTask}
         onCancelEdit={() => setEditingTaskId(null)}
+        onNewProject={openCreateProject}
       />
 
       {projectDialog?.mode === "create" ? (

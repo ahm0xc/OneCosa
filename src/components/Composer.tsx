@@ -12,9 +12,12 @@ interface ComposerProps {
   /** Bumped on every edit request so clicking the same card again refocuses the composer. */
   editFocusKey: number;
   focusKey: number;
-  onCreateTask: (input: { title: string; dueDate: string | null }) => void;
+  /** Project selected in the title-bar filter, used as the starting project for new tasks. */
+  defaultProjectId: string | null;
+  onCreateTask: (input: { title: string; projectId: string | null; dueDate: string | null }) => void;
   onSaveTask: (taskId: string, patch: TaskPatch) => void;
   onCancelEdit: () => void;
+  onNewProject?: () => void;
 }
 
 export function Composer({
@@ -23,12 +26,15 @@ export function Composer({
   editingTask,
   editFocusKey,
   focusKey,
+  defaultProjectId,
   onCreateTask,
   onSaveTask,
   onCancelEdit,
+  onNewProject,
 }: ComposerProps) {
   const [draftTitle, setDraftTitle] = useState("");
   const [draftDate, setDraftDate] = useState<string | null>(null);
+  const [draftProjectId, setDraftProjectId] = useState<string | null>(defaultProjectId);
 
   const [editTitle, setEditTitle] = useState("");
   const [editDate, setEditDate] = useState<string | null>(null);
@@ -41,6 +47,11 @@ export function Composer({
 
   const isEditing = editingTask !== null;
   const editingTaskId = editingTask?.id ?? null;
+
+  // Follow the title-bar filter as the default project for new tasks.
+  useEffect(() => {
+    setDraftProjectId(defaultProjectId);
+  }, [defaultProjectId]);
 
   // Load the task's values once when its edit session starts.
   useEffect(() => {
@@ -91,7 +102,15 @@ export function Composer({
   const editLoaded = editingTask !== null && loadedTaskId === editingTask.id;
   const title = isEditing ? (editLoaded ? editTitle : editingTask.title) : draftTitle;
   const dueDate = isEditing ? (editLoaded ? editDate : editingTask.dueDate) : draftDate;
-  const projectId = isEditing ? (editLoaded ? editProjectId : editingTask.projectId) : null;
+  const requestedProjectId = isEditing
+    ? editLoaded
+      ? editProjectId
+      : editingTask.projectId
+    : draftProjectId;
+  const projectId =
+    requestedProjectId && projects.some((project) => project.id === requestedProjectId)
+      ? requestedProjectId
+      : null;
   const hasValue = title.trim().length > 0;
 
   const handleTitleChange = (next: string) => {
@@ -106,6 +125,11 @@ export function Composer({
     } else {
       setDraftDate(next);
     }
+  };
+
+  const handleProjectChange = (nextProjectId: string | null) => {
+    if (isEditing) setEditProjectId(nextProjectId);
+    else setDraftProjectId(nextProjectId);
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -123,9 +147,10 @@ export function Composer({
       return;
     }
 
-    onCreateTask({ title: trimmed, dueDate: draftDate });
+    onCreateTask({ title: trimmed, projectId, dueDate: draftDate });
     setDraftTitle("");
     setDraftDate(null);
+    setDraftProjectId(defaultProjectId);
     window.requestAnimationFrame(() => inputRef.current?.focus());
   };
 
@@ -173,15 +198,15 @@ export function Composer({
         />
 
         <div className="composer-options">
-          {isEditing ? (
-            <ProjectSelect
-              value={projectId}
-              projects={projects}
-              onChange={setEditProjectId}
-              placement="top"
-              ariaLabel="Project"
-            />
-          ) : null}
+          <ProjectSelect
+            value={projectId}
+            projects={projects}
+            onChange={handleProjectChange}
+            onNewProject={isEditing ? undefined : onNewProject}
+            placement="top"
+            ariaLabel="Project"
+            variant="icon"
+          />
 
           <DateField
             value={dueDate}

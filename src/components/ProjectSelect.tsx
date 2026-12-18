@@ -12,6 +12,8 @@ interface ProjectSelectProps {
   placement?: "top" | "bottom";
   ariaLabel?: string;
   aboveElementRef?: { current: HTMLElement | null };
+  /** `chip` shows the label and chevron; `icon` shows only the folder or project image. */
+  variant?: "chip" | "icon";
 }
 
 export function ProjectSelect({
@@ -22,11 +24,13 @@ export function ProjectSelect({
   placement = "bottom",
   ariaLabel = "Project",
   aboveElementRef,
+  variant = "chip",
 }: ProjectSelectProps) {
   const [open, setOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const selected = projects.find((project) => project.id === value) ?? null;
+  const isIcon = variant === "icon";
 
   const toggle = () => {
     if (open) {
@@ -48,7 +52,11 @@ export function ProjectSelect({
       <button
         ref={buttonRef}
         type="button"
-        className={`chip-button project-select-button ${selected ? "has-project" : ""}`.trim()}
+        className={
+          isIcon
+            ? "project-select-icon-trigger"
+            : `chip-button project-select-button ${selected ? "has-project" : ""}`.trim()
+        }
         aria-label={`${ariaLabel}: ${selected ? selected.name : "No project"}`}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -60,13 +68,17 @@ export function ProjectSelect({
             name={selected.name}
             color={selected.color}
             logo={selected.logo}
-            size={18}
+            size={isIcon ? 20 : 18}
           />
         ) : (
           <Folder size={16} strokeWidth={1.5} aria-hidden="true" />
         )}
-        <span className="chip-button-label">{selected ? selected.name : "No project"}</span>
-        <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" className="chip-button-chevron" />
+        {isIcon ? null : (
+          <>
+            <span className="chip-button-label">{selected ? selected.name : "No project"}</span>
+            <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" className="chip-button-chevron" />
+          </>
+        )}
       </button>
 
       <FloatingMenu

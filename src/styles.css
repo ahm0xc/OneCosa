@@ -884,7 +884,8 @@ img {
 
 /* The composer stays visually unchanged while focused: no accent border or focus ring. */
 .composer :focus-visible,
-.composer .date-field-icon-trigger:focus-within {
+.composer .date-field-icon-trigger:focus-within,
+.composer .project-select-icon-trigger:focus-within {
   outline: none;
 }
 
@@ -974,30 +975,13 @@ img {
   flex: 1 1 auto;
 }
 
-.composer.is-editing .project-select-button {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 150px;
-  padding: 0 6px 0 8px;
-  border-color: transparent;
-  border-radius: 999px;
-  background: var(--soft-fill);
-  color: var(--ink-2);
-}
-
-.composer.is-editing .project-select-button:hover {
-  border-color: transparent;
-  background: var(--soft-fill-hover);
-  color: var(--ink);
-}
-
 .composer-save {
   min-width: 64px;
   padding: 0 16px;
 }
 
 .composer.is-editing .composer-save:focus-visible,
-.composer.is-editing .project-select-button:focus-visible,
+.composer.is-editing .project-select-icon-trigger:focus-visible,
 .composer.is-editing .date-field-icon-trigger:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -1039,6 +1023,52 @@ img {
 .chip-button.project-select-button > svg:first-child {
   flex: none;
   color: var(--ink-3);
+}
+
+/* Compact project trigger used in the composer: folder when unset, project image when set. */
+.project-select-icon-trigger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background-color 0.14s var(--ease), color 0.14s var(--ease);
+}
+
+.project-select-icon-trigger > svg {
+  pointer-events: none;
+}
+
+.project-select-icon-trigger:hover,
+.project-select-icon-trigger:focus-within {
+  background: var(--soft-fill);
+  color: var(--ink);
+}
+
+.project-select-icon-trigger:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.project-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #ffffff;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.project-avatar > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .chip-button-label {
