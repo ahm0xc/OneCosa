@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
   draggable,
   dropTargetForElements,
@@ -608,21 +608,6 @@ function TaskCard({
   const showMeta = (showProject && project !== undefined) || task.dueDate !== null;
   const moveTargets = COLUMN_IDS.filter((column) => column !== task.column);
 
-  const handleClick = (event: MouseEvent<HTMLElement>) => {
-    if (draggedRef.current) return;
-    if (event.ctrlKey) return; // macOS Control-click opens the context menu instead
-    if ((event.target as HTMLElement).closest("button")) return;
-    onEditTask(task.id);
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.target !== event.currentTarget) return;
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onEditTask(task.id);
-    }
-  };
-
   const closeMenu = () => {
     setMenuOpen(false);
     setMenuPoint(null);
@@ -687,9 +672,7 @@ function TaskCard({
       }`.trim()}
       data-task-id={task.id}
       tabIndex={0}
-      aria-label={`${task.title}. Press Enter to edit, or drag to move.`}
-      onClick={handleClick}
-      onKeyDown={handleKeyDown}
+      aria-label={`${task.title}. Use the More actions button or right-click for actions, or drag to move.`}
       onContextMenu={handleContextMenu}
     >
       <div className="card-main">
