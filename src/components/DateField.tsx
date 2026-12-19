@@ -10,7 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { dateKeyFromDate, parseDateKey } from "../lib/dates";
+import { dateKeyFromDate, formatDatePill, parseDateKey } from "../lib/dates";
 
 interface DateFieldProps {
   value: string | null;
@@ -361,6 +361,9 @@ export function DateField({
           onClick={toggle}
         >
           <CalendarDays size={16} strokeWidth={1.5} aria-hidden="true" />
+          {value ? (
+            <span className="date-field-pill-label">{formatDatePill(value, today)}</span>
+          ) : null}
         </button>
         {open ? (
           <CalendarPopover

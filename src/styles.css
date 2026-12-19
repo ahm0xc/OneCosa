@@ -1129,12 +1129,26 @@ img {
 }
 
 .date-field-icon.has-value .date-field-icon-trigger {
+  width: auto;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
   color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.date-field-pill-label {
+  pointer-events: none;
 }
 
 .date-field-icon.has-value .date-field-icon-trigger:hover,
 .date-field-icon.has-value .date-field-icon-trigger:focus-within {
-  background: var(--accent-soft);
+  background: var(--active-fill);
   color: var(--accent-ink);
 }
 

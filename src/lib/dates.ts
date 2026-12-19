@@ -130,6 +130,16 @@ export function formatLongDate(key: string): string {
   });
 }
 
+/** Pill label for a chosen due date: 19 JAN, with the year only when it differs from today's. */
+export function formatDatePill(key: string, today: string): string {
+  const date = parseDateKey(key);
+  const month = date.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
+  const sameYear = date.getFullYear() === parseDateKey(today).getFullYear();
+  return sameYear
+    ? `${date.getDate()} ${month}`
+    : `${date.getDate()} ${month} ${date.getFullYear()}`;
+}
+
 export function formatCompletedMeta(completedAt: number, today: string): string {
   const day = dateKeyFromTimestamp(completedAt);
   if (day === today) return "Completed today";
