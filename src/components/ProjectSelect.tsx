@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, ChevronDown, Folder, Plus } from "lucide-react";
+import { Check, ChevronDown, Folder, LayoutGrid, Plus } from "lucide-react";
 import type { Project } from "../types";
 import { FloatingMenu } from "./FloatingMenu";
 import { ProjectAvatar } from "./Brand";
@@ -71,7 +71,7 @@ export function ProjectSelect({
             size={isIcon ? 20 : 18}
           />
         ) : (
-          <Folder size={16} strokeWidth={1.5} aria-hidden="true" />
+          <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
         )}
         {isIcon ? null : (
           <>

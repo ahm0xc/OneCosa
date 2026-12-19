@@ -1025,7 +1025,7 @@ img {
   color: var(--ink-3);
 }
 
-/* Compact project trigger used in the composer: folder when unset, project image when set. */
+/* Compact project trigger used in the composer: grid when unset, project image when set. */
 .project-select-icon-trigger {
   display: inline-flex;
   flex: none;
