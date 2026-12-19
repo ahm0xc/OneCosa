@@ -33,8 +33,15 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU3RTc4REVGMzk3RUEyNzIKUldSeW9uNDU3NDNuVitTK2dEdDZDTWZ3NG1xMFpaRWtzR1FtYm5hZE5sWTdiS1pTK0dXUnorbFIK",
+      "endpoints": ["https://github.com/ahm0xc/OneCosa/releases/latest/download/latest.json"]
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": ["app", "dmg"],
     "category": "Productivity",
     "shortDescription": "A calm three-column task board for Later, This Week, and Today.",

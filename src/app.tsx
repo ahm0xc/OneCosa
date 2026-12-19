@@ -23,6 +23,8 @@ import { Header } from "./components/header";
 import { Board } from "./components/board";
 import { Composer } from "./components/composer";
 import { ProjectDialog } from "./components/dialogs";
+import { UpdateDialog } from "./components/update-dialog";
+import { useAppUpdate } from "./lib/updater";
 import "./styles.css";
 
 type ProjectDialogState =
@@ -130,6 +132,7 @@ export default function App() {
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editFocusKey, setEditFocusKey] = useState(0);
   const [projectDialog, setProjectDialog] = useState<ProjectDialogState>(null);
+  const { update, install: installUpdate, skip: skipUpdate, dismiss: dismissUpdate } = useAppUpdate();
 
   const scrollColumnToTop = useCallback((column: ColumnId) => {
     window.requestAnimationFrame(() => {
@@ -481,6 +484,10 @@ export default function App() {
           onSave={handleSaveProject}
           onDelete={handleDeleteProject}
         />
+      ) : null}
+
+      {update ? (
+        <UpdateDialog update={update} onInstall={installUpdate} onSkip={skipUpdate} onLater={dismissUpdate} />
       ) : null}
     </div>
   );

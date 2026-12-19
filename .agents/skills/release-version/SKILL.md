@@ -7,7 +7,8 @@ description: Cut a new OneCosa release. Bumps the version (patch by default, min
 
 OneCosa is a Tauri v2 macOS app. Pushing a `v*` tag triggers
 `.github/workflows/release.yml`, which builds the app and creates a **draft**
-GitHub Release with the `.dmg` and `.app` attached. This skill does everything
+GitHub Release with the `.dmg`, the signed updater bundle and `latest.json` attached. The
+build is signed with the `TAURI_SIGNING_PRIVATE_KEY` repo secret so installed apps can verify updates. This skill does everything
 around that: choose the version, update the files, write the notes, tag, push,
 and publish.
 
@@ -150,7 +151,9 @@ When it succeeds, verify the draft release has the assets:
 gh release view vNEW_VERSION --json isDraft,assets --jq '{isDraft, assets: [.assets[].name]}'
 ```
 
-It must contain a `.dmg`. Then set the notes and publish:
+It must contain a `.dmg`, an `.app.tar.gz` with its `.sig`, and `latest.json`. The installed
+app reads `latest.json` to find updates, and it only becomes reachable once the release is
+published, so a draft release reaches no one. Then set the notes and publish:
 
 ```sh
 gh release edit vNEW_VERSION --notes-file <path-to-notes-file> --draft=false --latest
