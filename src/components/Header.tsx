@@ -84,6 +84,10 @@ export function Header({
   return (
     <>
       <header className="topbar" data-tauri-drag-region>
+        <span className="topbar-brand">OneCosa</span>
+
+        <div className="topbar-drag-space" aria-hidden="true" />
+
         <div className="titlebar-projects" role="group" aria-label="Project filter" ref={stripRef}>
           <Tooltip label="All tasks">
             <button
@@ -142,8 +146,6 @@ export function Header({
             <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </Tooltip>
-
-        <div className="topbar-drag-space" aria-hidden="true" />
       </header>
 
       <FloatingMenu

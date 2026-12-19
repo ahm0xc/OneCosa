@@ -49,7 +49,7 @@ Weeks run Monday–Sunday in local time. On a Sunday there is no later day left 
 - Use **Edit project…** from a project's right-click menu to rename it, replace/remove its logo, or change its color; **Delete project…** opens the delete confirmation. Deleting a project never deletes its tasks; they stay on the board under No project.
 
 ### Composer
-The compact floating bar at the bottom center adds tasks and is also the place where tasks are edited — there is no separate task dialog. Its width tracks the middle column plus 24px (`(100vw - 48px) / 3 + 24px`), so it stays slightly wider than the column at every window size; it is clamped to a 324px minimum, with 28px corners. Its top row is the title field; its lower row holds a round ghost project button (a folder icon when no project is selected, or the selected project's image when one is), a round ghost due-date button (calendar icon; it turns solid ink when a date is chosen, with no inline cancel button — clear the date from the calendar popover's **Clear** button), and a full-round **Create** pill on the right.
+The compact floating bar at the bottom center adds tasks and is also the place where tasks are edited — there is no separate task dialog. Its width tracks the middle column plus 24px (`(100vw - 48px) / 3 + 24px`), so it stays slightly wider than the column at every window size; it is clamped to a 324px minimum, with 28px corners. Its top row is the title field; its lower row holds a round ghost project button (a grid icon when no project is selected, or the selected project's image when one is), a round ghost due-date button (calendar icon; it turns solid ink when a date is chosen, with no inline cancel button — clear the date from the calendar popover's **Clear** button), and a full-round **Create** pill on the right.
 
 Choose **Edit details** from a task's `⋯` menu or right-click menu to put the composer into **edit mode**. The task's card gets a quiet surface, the composer gets a dashed border, moves focus to its title field with the whole title selected, and loads that task's title, project, and due date. The action changes to **Save**; Enter or **Save** applies the changes, and `Esc` leaves edit mode. Any unfinished new-task draft in the composer is kept while editing and restored afterward.
 
@@ -64,7 +64,7 @@ Press Enter or **Create** to add the task. The date resets after each add, and f
 - Deleting a task removes it immediately. Creating, completing, moving, and deleting tasks or projects all finish quietly — no toast notifications appear.
 - Choose **Edit details** from a task's menu to edit its title, project, or due date in the composer's edit mode. `Esc` closes menus and popovers, cancels an edit, or closes dialogs.
 
-The title bar holds only the project filter icons and the `+` new-project button. It has no app name, brand icon, date, progress meter, Done button, or extra edit button; the empty area to the right stays a draggable strip. Project actions live in the project filter's right-click menu.
+The title bar shows the **OneCosa** name on the left and the project filter on the right, ending with the `+` new-project button. It has no brand icon, date, progress meter, Done button, or extra edit button; the empty space between the name and the filter stays a draggable strip. Project actions live in the project filter's right-click menu.
 
 ## First launch
 

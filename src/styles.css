@@ -242,7 +242,7 @@ img {
 }
 
 /* --------------------------------------------------------------------------
-   Top bar: project filter icons live beside the traffic lights
+   Top bar: app name on the left, project filter on the right
    -------------------------------------------------------------------------- */
 
 .topbar {
@@ -255,6 +255,17 @@ img {
   height: 56px;
   /* 28px vertical centre matches the native traffic lights (y 20–36) beside it. */
   padding: 0 16px 0 92px;
+}
+
+.topbar-brand {
+  flex: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .titlebar-projects {
