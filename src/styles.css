@@ -10,6 +10,7 @@
 
   --font-sans: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-collapse: cubic-bezier(0.32, 0.72, 0, 1);
 
   --ink: #0a0a0a;
   --ink-2: #404040;
@@ -530,6 +531,7 @@ img {
 }
 
 .card-slot {
+  position: relative;
   min-width: 0;
 }
 
@@ -539,15 +541,20 @@ img {
 }
 
 /* Dashed rules with breathing room separate cards; cards themselves have no fill or border. */
-.card-slot.has-separator {
+.card-slot.has-separator::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  pointer-events: none;
   background-image: repeating-linear-gradient(
     to right,
     var(--task-divider) 0 4px,
     transparent 4px 10px
   );
-  background-repeat: no-repeat;
-  background-position: left top;
-  background-size: 100% 1px;
+  transition: opacity 0.2s var(--ease);
 }
 
 .card {
@@ -601,18 +608,21 @@ img {
 }
 
 .card-slot:has(.card.is-completing) {
-  display: grid;
-  grid-template-rows: 1fr;
+  /* --slot-height is measured when completion starts, so the whole row (padding included)
+     shrinks to nothing and the rows below glide up with no jump when the task is removed. */
+  height: var(--slot-height, auto);
   overflow: hidden;
-  background-image: none;
-  animation: slotCollapse 0.22s var(--ease) 0.42s forwards;
+  animation: slotCollapse 0.3s var(--ease-collapse) 0.36s forwards;
+}
+
+/* When the first card completes, the next card's divider fades out instead of snapping away. */
+.card-slot:not(.has-separator):has(.card.is-completing) + .card-slot.has-separator::before {
+  opacity: 0;
 }
 
 .card.is-completing {
-  min-height: 0;
-  overflow: hidden;
   pointer-events: none;
-  animation: cardLeave 0.24s var(--ease) 0.36s forwards;
+  animation: cardLeave 0.22s var(--ease) 0.3s forwards;
 }
 
 .card.is-completing .card-title-text {
@@ -1919,7 +1929,7 @@ img {
 
 @keyframes slotCollapse {
   to {
-    grid-template-rows: 0fr;
+    height: 0;
   }
 }
 

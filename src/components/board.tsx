@@ -563,8 +563,11 @@ function TaskCard({
     if (completing) return;
     playTaskCompleted();
     setMenuOpen(false);
+    // Freeze the row's current height so CSS can animate it to zero, padding included.
+    const slot = cardRef.current?.parentElement;
+    slot?.style.setProperty("--slot-height", `${slot.offsetHeight}px`);
     setCompleting(true);
-    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 660;
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 680;
     completionTimer.current = window.setTimeout(() => {
       completionTimer.current = null;
       onCompleteTask(task.id);
