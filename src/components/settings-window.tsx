@@ -3,7 +3,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getName, getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { CircleCheck, Download, Heart, LoaderCircle, RefreshCw } from "lucide-react";
+import { CircleCheck, Download, LoaderCircle, RefreshCw } from "lucide-react";
 import { useManualUpdate } from "../lib/updater";
 
 const GITHUB_URL = "https://github.com/ahm0xc/OneCosa";
@@ -158,10 +158,6 @@ export function SettingsWindow() {
           <button type="button" className="button-secondary" onClick={() => openExternal(GITHUB_URL)}>
             <GithubMark />
             <span>GitHub</span>
-          </button>
-          <button type="button" className="button-secondary">
-            <Heart size={16} strokeWidth={1.5} aria-hidden="true" />
-            <span>Sponsor</span>
           </button>
         </div>
         <p className="settings-copy">Copyright © 2026 OneCosa</p>
