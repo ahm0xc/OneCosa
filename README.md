@@ -125,7 +125,7 @@ src/
     Composer.tsx          floating task composer (title, project selector, due-date ghost icon, Create)
     Dialogs.tsx           task edit, project create/edit, and delete confirm
     DateField.tsx         custom calendar popover for due dates (chip + composer icon)
-    ProjectSelect.tsx     project dropdown with logos and New project
+    ProjectSelect.tsx     project dropdown with logos
     LogoUploader.tsx      project logo upload / drop well
     ColorSwatches.tsx     project color picker
     FloatingMenu.tsx      portal-based anchored menus

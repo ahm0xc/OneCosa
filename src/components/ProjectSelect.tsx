@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, ChevronDown, Folder, LayoutGrid, Plus } from "lucide-react";
+import { Check, ChevronDown, LayoutGrid } from "lucide-react";
 import type { Project } from "../types";
 import { FloatingMenu } from "./FloatingMenu";
 import { ProjectAvatar } from "./Brand";
@@ -8,7 +8,6 @@ interface ProjectSelectProps {
   value: string | null;
   projects: Project[];
   onChange: (projectId: string | null) => void;
-  onNewProject?: () => void;
   placement?: "top" | "bottom";
   ariaLabel?: string;
   aboveElementRef?: { current: HTMLElement | null };
@@ -20,7 +19,6 @@ export function ProjectSelect({
   value,
   projects,
   onChange,
-  onNewProject,
   placement = "bottom",
   ariaLabel = "Project",
   aboveElementRef,
@@ -97,7 +95,7 @@ export function ProjectSelect({
           onClick={() => choose(null)}
         >
           <span className="menu-leading" aria-hidden="true">
-            <Folder size={16} strokeWidth={1.5} />
+            <LayoutGrid size={16} strokeWidth={1.5} />
           </span>
           <span className="menu-item-label">No project</span>
           {!selected ? <Check size={16} strokeWidth={1.5} className="menu-check" aria-hidden="true" /> : null}
@@ -126,26 +124,6 @@ export function ProjectSelect({
             </button>
           );
         })}
-
-        {onNewProject ? (
-          <>
-            <div className="menu-separator" role="separator" />
-            <button
-              type="button"
-              role="menuitem"
-              className="menu-item menu-item-new"
-              onClick={() => {
-                setOpen(false);
-                onNewProject();
-              }}
-            >
-              <span className="menu-leading" aria-hidden="true">
-                <Plus size={16} strokeWidth={1.5} />
-              </span>
-              <span className="menu-item-label">New project</span>
-            </button>
-          </>
-        ) : null}
       </FloatingMenu>
     </>
   );

@@ -17,7 +17,6 @@ interface ComposerProps {
   onCreateTask: (input: { title: string; projectId: string | null; dueDate: string | null }) => void;
   onSaveTask: (taskId: string, patch: TaskPatch) => void;
   onCancelEdit: () => void;
-  onNewProject?: () => void;
 }
 
 export function Composer({
@@ -30,7 +29,6 @@ export function Composer({
   onCreateTask,
   onSaveTask,
   onCancelEdit,
-  onNewProject,
 }: ComposerProps) {
   const [draftTitle, setDraftTitle] = useState("");
   const [draftDate, setDraftDate] = useState<string | null>(null);
@@ -202,7 +200,6 @@ export function Composer({
             value={projectId}
             projects={projects}
             onChange={handleProjectChange}
-            onNewProject={isEditing ? undefined : onNewProject}
             placement="top"
             ariaLabel="Project"
             variant="icon"

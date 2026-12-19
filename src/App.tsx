@@ -459,7 +459,6 @@ export default function App() {
         onCreateTask={handleCreateTask}
         onSaveTask={handleSaveTask}
         onCancelEdit={() => setEditingTaskId(null)}
-        onNewProject={openCreateProject}
       />
 
       {projectDialog?.mode === "create" ? (
