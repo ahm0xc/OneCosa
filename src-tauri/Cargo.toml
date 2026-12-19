@@ -1,6 +1,6 @@
 [package]
 name = "onecosa"
-version = "0.1.1"
+version = "0.1.2"
 description = "A calm three-column task board for Later, This Week, and Today."
 authors = ["OneCosa"]
 edition = "2024"
