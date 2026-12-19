@@ -19,10 +19,10 @@ import {
   playTaskSaved,
   warmTaskSounds,
 } from "./lib/sounds";
-import { Header } from "./components/Header";
-import { Board } from "./components/Board";
-import { Composer } from "./components/Composer";
-import { ProjectDialog } from "./components/Dialogs";
+import { Header } from "./components/header";
+import { Board } from "./components/board";
+import { Composer } from "./components/composer";
+import { ProjectDialog } from "./components/dialogs";
 import "./styles.css";
 
 type ProjectDialogState =

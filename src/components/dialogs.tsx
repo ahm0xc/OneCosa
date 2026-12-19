@@ -2,9 +2,9 @@ import { useRef, useState, type FormEvent } from "react";
 import { Trash2, X } from "lucide-react";
 import type { NewProjectInput, Project, ProjectColor } from "../types";
 import { PROJECT_COLORS } from "../lib/state";
-import { Modal } from "./Modal";
-import { LogoUploader } from "./LogoUploader";
-import { ColorSwatches } from "./ColorSwatches";
+import { Modal } from "./modal";
+import { LogoUploader } from "./logo-uploader";
+import { ColorSwatches } from "./color-swatches";
 
 interface ProjectDialogProps {
   project?: Project;

@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { Check, ChevronDown, LayoutGrid } from "lucide-react";
 import type { Project } from "../types";
-import { FloatingMenu } from "./FloatingMenu";
-import { ProjectAvatar } from "./Brand";
+import { FloatingMenu } from "./floating-menu";
+import { ProjectAvatar } from "./brand";
 
 interface ProjectSelectProps {
   value: string | null;

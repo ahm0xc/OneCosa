@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { LayoutGrid, Pencil, Plus, Trash2 } from "lucide-react";
 import type { Project } from "../types";
 import { projectColorValue } from "../lib/state";
-import { showNativeMenu, type NativeMenuEntry } from "../lib/nativeMenu";
-import { ProjectAvatar } from "./Brand";
-import { FloatingMenu } from "./FloatingMenu";
-import { Tooltip } from "./Tooltip";
+import { showNativeMenu, type NativeMenuEntry } from "../lib/native-menu";
+import { ProjectAvatar } from "./brand";
+import { FloatingMenu } from "./floating-menu";
+import { Tooltip } from "./tooltip";
 
 interface HeaderProps {
   projects: Project[];

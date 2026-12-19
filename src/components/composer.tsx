@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { ColumnId, Project, Task, TaskPatch } from "../types";
 import { classifyDate, formatShortDate } from "../lib/dates";
-import { DateField } from "./DateField";
-import { ProjectSelect } from "./ProjectSelect";
+import { DateField } from "./date-field";
+import { ProjectSelect } from "./project-select";
 
 interface ComposerProps {
   today: string;

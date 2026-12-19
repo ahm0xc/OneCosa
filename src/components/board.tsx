@@ -20,10 +20,10 @@ import {
 } from "lucide-react";
 import type { ColumnId, DragTarget, Project, Task, TaskDragState } from "../types";
 import { COLUMN_IDS, COLUMN_LABEL, formatLongDate, formatShortDate } from "../lib/dates";
-import { showNativeTaskMenu } from "../lib/nativeTaskMenu";
+import { showNativeTaskMenu } from "../lib/native-task-menu";
 import { playTaskCompleted } from "../lib/sounds";
-import { FloatingMenu } from "./FloatingMenu";
-import { ProjectAvatar } from "./Brand";
+import { FloatingMenu } from "./floating-menu";
+import { ProjectAvatar } from "./brand";
 
 interface ColumnMeta {
   label: string;

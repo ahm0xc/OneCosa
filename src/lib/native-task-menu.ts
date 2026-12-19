@@ -1,6 +1,6 @@
 import type { ColumnId } from "../types";
 import { COLUMN_LABEL } from "./dates";
-import { showNativeMenu, type NativeMenuEntry } from "./nativeMenu";
+import { showNativeMenu, type NativeMenuEntry } from "./native-menu";
 
 interface NativeTaskMenuInput {
   moveTargets: ColumnId[];
