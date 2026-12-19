@@ -1965,3 +1965,170 @@ img {
     scroll-behavior: auto !important;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Settings window (Cmd+,)
+   -------------------------------------------------------------------------- */
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  padding: 28px 28px 20px;
+  overflow-y: auto;
+}
+
+.settings-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 8px;
+  text-align: center;
+}
+
+.settings-icon {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+}
+
+.settings-name {
+  margin: 0;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.settings-tagline {
+  max-width: 320px;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.settings-group {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--control-bg);
+  overflow: hidden;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 10px 16px;
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid var(--line);
+}
+
+.settings-row-update {
+  padding-block: 14px;
+}
+
+.settings-label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.settings-value {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.settings-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: -4px;
+  padding: 4px 4px 4px 8px;
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  transition: background-color 0.14s var(--ease), color 0.14s var(--ease);
+}
+
+.settings-link:hover {
+  background: var(--soft-fill);
+  color: var(--ink);
+}
+
+.settings-update-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.settings-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.settings-status.is-positive {
+  color: var(--ink-2);
+}
+
+.settings-status.is-error {
+  color: var(--ink);
+}
+
+.settings-progress {
+  margin: 0 16px 14px;
+}
+
+.settings-spinner {
+  animation: settings-spin 0.9s linear infinite;
+}
+
+@keyframes settings-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+.settings-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.settings-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.settings-copy {
+  margin: 0;
+  color: var(--ink-4);
+  font-size: 12px;
+}

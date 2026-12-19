@@ -22,6 +22,21 @@ function readSkippedVersion(): string | null {
   }
 }
 
+/** Downloads and installs an update, reporting 0–1 progress, then restarts the app. */
+async function downloadAndRelaunch(update: Update, onProgress: (progress: number) => void) {
+  let total = 0;
+  let received = 0;
+  await update.downloadAndInstall((event) => {
+    if (event.event === "Started") {
+      total = event.data.contentLength ?? 0;
+    } else if (event.event === "Progress") {
+      received += event.data.chunkLength;
+      if (total > 0) onProgress(Math.min(received / total, 1));
+    }
+  });
+  await relaunch();
+}
+
 /**
  * Checks for a new release once on launch. A version the user chose to skip stays quiet;
  * a newer one prompts again. Never runs in `tauri dev` or a plain browser.
@@ -79,20 +94,9 @@ export function useAppUpdate() {
 
     setState((current) => (current ? { ...current, status: "downloading", progress: null } : current));
     try {
-      let total = 0;
-      let received = 0;
-      await update.downloadAndInstall((event) => {
-        if (event.event === "Started") {
-          total = event.data.contentLength ?? 0;
-        } else if (event.event === "Progress") {
-          received += event.data.chunkLength;
-          if (total > 0) {
-            const progress = Math.min(received / total, 1);
-            setState((current) => (current ? { ...current, progress } : current));
-          }
-        }
+      await downloadAndRelaunch(update, (progress) => {
+        setState((current) => (current ? { ...current, progress } : current));
       });
-      await relaunch();
     } catch (error) {
       console.error("Update failed", error);
       setState((current) => (current ? { ...current, status: "error", progress: null } : current));
@@ -100,4 +104,70 @@ export function useAppUpdate() {
   }, []);
 
   return { update: state, install, skip, dismiss };
+}
+
+export type ManualUpdatePhase = "idle" | "checking" | "up-to-date" | "available" | "downloading" | "error";
+
+export interface ManualUpdateState {
+  phase: ManualUpdatePhase;
+  /** The release that can be installed, once one has been found. */
+  version: string | null;
+  /** 0–1 while downloading, or null when the total size is unknown. */
+  progress: number | null;
+  message: string | null;
+}
+
+const IDLE_STATE: ManualUpdateState = { phase: "idle", version: null, progress: null, message: null };
+
+/**
+ * Update flow driven by a button (the Settings window): check on demand, then install the
+ * release it found. Unlike `useAppUpdate` it ignores skipped versions and also runs in dev.
+ */
+export function useManualUpdate() {
+  const [state, setState] = useState<ManualUpdateState>(IDLE_STATE);
+  const updateRef = useRef<Update | null>(null);
+
+  const checkForUpdate = useCallback(async () => {
+    if (!("__TAURI_INTERNALS__" in window)) {
+      setState({ ...IDLE_STATE, phase: "error", message: "Update checks only work in the desktop app." });
+      return;
+    }
+
+    setState({ ...IDLE_STATE, phase: "checking" });
+    try {
+      const update = await check();
+      if (!update) {
+        updateRef.current = null;
+        setState({ ...IDLE_STATE, phase: "up-to-date" });
+        return;
+      }
+      updateRef.current = update;
+      setState({ ...IDLE_STATE, phase: "available", version: update.version });
+    } catch (error) {
+      console.warn("Update check failed", error);
+      setState({ ...IDLE_STATE, phase: "error", message: "Couldn't check for updates. Check your connection." });
+    }
+  }, []);
+
+  const installUpdate = useCallback(async () => {
+    const update = updateRef.current;
+    if (!update) return;
+
+    setState({ ...IDLE_STATE, phase: "downloading", version: update.version });
+    try {
+      await downloadAndRelaunch(update, (progress) => {
+        setState((current) => (current.phase === "downloading" ? { ...current, progress } : current));
+      });
+    } catch (error) {
+      console.error("Update failed", error);
+      setState({
+        ...IDLE_STATE,
+        phase: "available",
+        version: update.version,
+        message: "The update couldn't be installed. Try again.",
+      });
+    }
+  }, []);
+
+  return { state, checkForUpdate, installUpdate };
 }
