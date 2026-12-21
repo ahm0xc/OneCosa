@@ -28,7 +28,7 @@ import { useAppUpdate } from "./lib/updater";
 import "./styles.css";
 
 type ProjectDialogState =
-  | { mode: "create" }
+  | { mode: "create"; assignTaskId?: string }
   | { mode: "edit"; projectId: string; confirmDelete?: boolean }
   | null;
 
@@ -264,6 +264,16 @@ export default function App() {
     playTaskCreated();
   };
 
+  const handleSetTaskProject = (taskId: string, projectId: string | null) => {
+    if (projectId !== null && !projects.some((project) => project.id === projectId)) return;
+    const task = tasks.find((entry) => entry.id === taskId);
+    if (!task || task.completedAt !== null || task.projectId === projectId) return;
+
+    setTasks((previous) =>
+      previous.map((entry) => (entry.id === taskId ? { ...entry, projectId } : entry)),
+    );
+  };
+
   const handleSaveProject = (projectId: string | undefined, input: NewProjectInput) => {
     const name = input.name.trim();
     if (!name) return;
@@ -289,6 +299,16 @@ export default function App() {
     };
 
     setProjects((previous) => [...previous, project]);
+    const assignTaskId = projectDialog?.mode === "create" ? projectDialog.assignTaskId : undefined;
+    if (assignTaskId) {
+      setTasks((previous) =>
+        previous.map((task) =>
+          task.id === assignTaskId && task.completedAt === null
+            ? { ...task, projectId: project.id }
+            : task,
+        ),
+      );
+    }
     setActiveProjectId(project.id);
     setProjectDialog(null);
   };
@@ -450,6 +470,8 @@ export default function App() {
         onCompleteTask={handleCompleteTask}
         onDeleteTask={handleDeleteTask}
         onMoveTask={handleMoveTask}
+        onSetTaskProject={handleSetTaskProject}
+        onNewProjectForTask={(taskId) => setProjectDialog({ mode: "create", assignTaskId: taskId })}
       />
 
       <Composer

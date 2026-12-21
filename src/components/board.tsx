@@ -10,7 +10,10 @@ import {
   CalendarDays,
   CalendarRange,
   Check,
+  ChevronRight,
   CircleCheck,
+  FolderPlus,
+  LayoutGrid,
   MoonStar,
   MoreHorizontal,
   Pencil,
@@ -110,6 +113,8 @@ interface BoardProps {
   onCompleteTask: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
   onMoveTask: (taskId: string, column: ColumnId) => void;
+  onSetTaskProject: (taskId: string, projectId: string | null) => void;
+  onNewProjectForTask: (taskId: string) => void;
 }
 
 export function Board({
@@ -127,6 +132,8 @@ export function Board({
   onCompleteTask,
   onDeleteTask,
   onMoveTask,
+  onSetTaskProject,
+  onNewProjectForTask,
 }: BoardProps) {
   const projectsById = new Map(projects.map((project) => [project.id, project]));
   const showProject = activeProjectId === "all";
@@ -193,6 +200,7 @@ export function Board({
             tasks={columnTasks}
             draggingTaskId={drag?.taskId ?? null}
             editingTaskId={editingTaskId}
+            projects={projects}
             projectsById={projectsById}
             today={today}
             showProject={showProject}
@@ -205,6 +213,8 @@ export function Board({
             onCompleteTask={onCompleteTask}
             onDeleteTask={onDeleteTask}
             onMoveTask={onMoveTask}
+            onSetTaskProject={onSetTaskProject}
+            onNewProjectForTask={onNewProjectForTask}
           />
         );
       })}
@@ -355,6 +365,7 @@ interface ColumnProps {
   tasks: Task[];
   draggingTaskId: string | null;
   editingTaskId: string | null;
+  projects: Project[];
   projectsById: Map<string, Project>;
   today: string;
   showProject: boolean;
@@ -367,6 +378,8 @@ interface ColumnProps {
   onCompleteTask: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
   onMoveTask: (taskId: string, column: ColumnId) => void;
+  onSetTaskProject: (taskId: string, projectId: string | null) => void;
+  onNewProjectForTask: (taskId: string) => void;
 }
 
 function Column({
@@ -374,6 +387,7 @@ function Column({
   tasks,
   draggingTaskId,
   editingTaskId,
+  projects,
   projectsById,
   today,
   showProject,
@@ -386,6 +400,8 @@ function Column({
   onCompleteTask,
   onDeleteTask,
   onMoveTask,
+  onSetTaskProject,
+  onNewProjectForTask,
 }: ColumnProps) {
   const meta = COLUMN_META[id];
   const Icon = meta.icon;
@@ -459,6 +475,7 @@ function Column({
         <TaskCard
           task={task}
           project={task.projectId ? projectsById.get(task.projectId) : undefined}
+          projects={projects}
           today={today}
           showProject={showProject}
           isEditing={task.id === editingTaskId}
@@ -466,6 +483,8 @@ function Column({
           onCompleteTask={onCompleteTask}
           onDeleteTask={onDeleteTask}
           onMoveTask={onMoveTask}
+          onSetTaskProject={onSetTaskProject}
+          onNewProjectForTask={onNewProjectForTask}
         />
       </li>,
     );
@@ -524,6 +543,7 @@ function Column({
 interface TaskCardProps {
   task: Task;
   project: Project | undefined;
+  projects: Project[];
   today: string;
   showProject: boolean;
   isEditing: boolean;
@@ -531,11 +551,14 @@ interface TaskCardProps {
   onCompleteTask: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
   onMoveTask: (taskId: string, column: ColumnId) => void;
+  onSetTaskProject: (taskId: string, projectId: string | null) => void;
+  onNewProjectForTask: (taskId: string) => void;
 }
 
 function TaskCard({
   task,
   project,
+  projects,
   today,
   showProject,
   isEditing,
@@ -543,8 +566,11 @@ function TaskCard({
   onCompleteTask,
   onDeleteTask,
   onMoveTask,
+  onSetTaskProject,
+  onNewProjectForTask,
 }: TaskCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [projectsExpanded, setProjectsExpanded] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
   const [completing, setCompleting] = useState(false);
@@ -614,6 +640,7 @@ function TaskCard({
   const closeMenu = () => {
     setMenuOpen(false);
     setMenuPoint(null);
+    setProjectsExpanded(false);
   };
 
   const openTaskMenu = (
@@ -625,9 +652,13 @@ function TaskCard({
     // Native macOS menu inside Tauri; web previews fall back to FloatingMenu.
     void showNativeTaskMenu({
       moveTargets,
+      projects,
+      currentProjectId: project?.id ?? null,
       x,
       y,
       onMove: (column) => onMoveTask(task.id, column),
+      onSetProject: (projectId) => onSetTaskProject(task.id, projectId),
+      onNewProject: () => onNewProjectForTask(task.id),
       onEdit: () => onEditTask(task.id),
       onComplete: beginComplete,
       onDelete: () => onDeleteTask(task.id),
@@ -769,6 +800,80 @@ function TaskCard({
         })}
 
         <div className="menu-separator" role="separator" />
+
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-item"
+          aria-haspopup="menu"
+          aria-expanded={projectsExpanded}
+          onClick={() => setProjectsExpanded((value) => !value)}
+        >
+          <span className="menu-leading" aria-hidden="true">
+            <LayoutGrid size={16} strokeWidth={1.5} />
+          </span>
+          <span className="menu-item-label">Project</span>
+          <ChevronRight
+            size={16}
+            strokeWidth={1.5}
+            className={`menu-chevron ${projectsExpanded ? "is-open" : ""}`.trim()}
+            aria-hidden="true"
+          />
+        </button>
+
+        {projectsExpanded ? (
+          <div className="menu-submenu" role="group" aria-label="Project">
+            <button
+              type="button"
+              role="menuitem"
+              className={`menu-item ${!project ? "is-selected" : ""}`.trim()}
+              onClick={() => {
+                closeMenu();
+                onSetTaskProject(task.id, null);
+              }}
+            >
+              <span className="menu-item-label">No project</span>
+              {!project ? (
+                <Check size={16} strokeWidth={1.5} className="menu-check" aria-hidden="true" />
+              ) : null}
+            </button>
+            {projects.map((entry) => {
+              const selected = entry.id === project?.id;
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  role="menuitem"
+                  className={`menu-item ${selected ? "is-selected" : ""}`.trim()}
+                  onClick={() => {
+                    closeMenu();
+                    onSetTaskProject(task.id, entry.id);
+                  }}
+                >
+                  <ProjectAvatar name={entry.name} color={entry.color} logo={entry.logo} size={18} />
+                  <span className="menu-item-label">{entry.name}</span>
+                  {selected ? (
+                    <Check size={16} strokeWidth={1.5} className="menu-check" aria-hidden="true" />
+                  ) : null}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                closeMenu();
+                onNewProjectForTask(task.id);
+              }}
+            >
+              <span className="menu-leading" aria-hidden="true">
+                <FolderPlus size={16} strokeWidth={1.5} />
+              </span>
+              <span className="menu-item-label">New project…</span>
+            </button>
+          </div>
+        ) : null}
 
         <button
           type="button"

@@ -2,12 +2,22 @@ import { isTauri } from "@tauri-apps/api/core";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import {
   Menu,
+  type CheckMenuItemOptions,
   type MenuItemOptions,
   type PredefinedMenuItemOptions,
+  type SubmenuOptions,
 } from "@tauri-apps/api/menu";
+
+type NativeMenuItemOptions =
+  | MenuItemOptions
+  | CheckMenuItemOptions
+  | PredefinedMenuItemOptions
+  | (Omit<SubmenuOptions, "items"> & { items: NativeMenuItemOptions[] });
 
 export type NativeMenuEntry =
   | { separator: true }
+  | { text: string; submenu: NativeMenuEntry[] }
+  | { text: string; checked: boolean; action: () => void }
   | { text: string; action: () => void };
 
 let openNativeMenu: Menu | null = null;
@@ -38,11 +48,16 @@ export async function showNativeMenu(
       }
     };
 
-    const items: Array<MenuItemOptions | PredefinedMenuItemOptions> = entries.map((entry) =>
-      "separator" in entry
-        ? { item: "Separator" }
-        : { text: entry.text, action: run(entry.action) },
-    );
+    const toOptions = (entry: NativeMenuEntry): NativeMenuItemOptions => {
+      if ("separator" in entry) return { item: "Separator" };
+      if ("submenu" in entry) return { text: entry.text, items: entry.submenu.map(toOptions) };
+      if ("checked" in entry) {
+        return { text: entry.text, checked: entry.checked, action: run(entry.action) };
+      }
+      return { text: entry.text, action: run(entry.action) };
+    };
+
+    const items = entries.map(toOptions);
 
     menu = await Menu.new({ items });
     openNativeMenu = menu;
