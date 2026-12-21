@@ -68,7 +68,7 @@ The title bar shows the **OneCosa** name on the left and the project filter on t
 
 ## First launch
 
-On first launch OneCosa includes **A fresh start**, a project with seven ordinary starter tasks — five grouped under the project and two left unassigned. Edit or complete them, or delete the project to clear it; deleting the project keeps the tasks as unassigned tasks.
+On first launch OneCosa starts empty — no starter project or tasks.
 
 All data stays on the Mac in the webview's local storage (`onecosa.state.v1`; data saved under the old `morrow.state.v1` key is migrated on load). Nothing is sent over the network.
 

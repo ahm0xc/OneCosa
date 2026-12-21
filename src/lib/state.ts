@@ -1,5 +1,4 @@
 import type { ColumnId, PersistedState, Project, ProjectColor, Task } from "../types";
-import { addDays, classifyDate } from "./dates";
 
 export const STORAGE_KEY = "onecosa.state.v1";
 const LEGACY_STORAGE_KEYS = ["morrow.state.v1"];
@@ -48,69 +47,8 @@ export function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-const STARTER_LOGO = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <rect width="64" height="64" rx="14" fill="#111111"/>
-    <path d="M32 15a15 15 0 0 1 15 15H17a15 15 0 0 1 15-15Z" fill="#ffffff"/>
-    <path d="M13 41h38M21 49h22" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
-  </svg>`,
-)}`;
-
-const LEGACY_STARTER_LOGO = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <rect width="64" height="64" rx="14" fill="#f3e8d8"/>
-    <path d="M32 15a15 15 0 0 1 15 15H17a15 15 0 0 1 15-15Z" fill="#cf4f29"/>
-    <path d="M13 41h38M21 49h22" stroke="#cf4f29" stroke-width="4" stroke-linecap="round"/>
-  </svg>`,
-)}`;
-
-export function createSeedState(today: string, now = Date.now()): PersistedState {
-  const groupId = "seed-fresh-start";
-
-  const project: Project = {
-    id: groupId,
-    name: "A fresh start",
-    logo: STARTER_LOGO,
-    color: "ink",
-    createdAt: now,
-  };
-
-  const tomorrow = addDays(today, 1);
-  const weekDate = classifyDate(tomorrow, today) === "week" ? tomorrow : null;
-  const laterDate = addDays(today, 12);
-
-  const makeTask = (
-    index: number,
-    title: string,
-    column: ColumnId,
-    dueDate: string | null,
-    projectId: string | null = groupId,
-  ): Task => ({
-    id: `seed-task-${index}`,
-    title,
-    projectId,
-    dueDate,
-    column,
-    createdAt: now - index * 60_000,
-    completedAt: null,
-  });
-
-  const tasks: Task[] = [
-    makeTask(1, "Pick three priorities for the day", "today", today),
-    makeTask(2, "Take a ten-minute walk after lunch", "today", today, null),
-    makeTask(3, "Plan a screen-free evening", "week", weekDate),
-    makeTask(4, "Clear the paper tray on the desk", "week", weekDate),
-    makeTask(5, "Finish the book on your nightstand", "later", null),
-    makeTask(6, "Research a weekend trip", "later", laterDate),
-    makeTask(7, "Try the pour-over recipe you saved", "later", null, null),
-  ];
-
-  return {
-    version: 1,
-    projects: [project],
-    tasks,
-    activeProjectId: "all",
-  };
+export function createEmptyState(): PersistedState {
+  return { version: 1, projects: [], tasks: [], activeProjectId: "all" };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -128,7 +66,7 @@ function readStoredProject(value: unknown): Project | null {
   return {
     id: value.id,
     name: value.name.trim() || "Untitled project",
-    logo: rawLogo === LEGACY_STARTER_LOGO ? STARTER_LOGO : rawLogo,
+    logo: rawLogo,
     color: normalizeProjectColor(value.color),
     createdAt: typeof value.createdAt === "number" ? value.createdAt : Date.now(),
   };

@@ -10,7 +10,7 @@ import type {
   TaskPatch,
 } from "./types";
 import { COLUMN_IDS, classifyDate, dateKeyFromDate, relocateTask } from "./lib/dates";
-import { createSeedState, loadPersisted, makeId, savePersisted } from "./lib/state";
+import { createEmptyState, loadPersisted, makeId, savePersisted } from "./lib/state";
 import {
   playTaskCreated,
   playTaskDeleted,
@@ -120,7 +120,7 @@ function useTodayKey(): string {
 export default function App() {
   const today = useTodayKey();
 
-  const [initial] = useState<PersistedState>(() => loadPersisted() ?? createSeedState(today));
+  const [initial] = useState<PersistedState>(() => loadPersisted() ?? createEmptyState());
 
   const [projects, setProjects] = useState<Project[]>(initial.projects);
   const [tasks, setTasks] = useState<Task[]>(initial.tasks);
