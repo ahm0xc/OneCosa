@@ -4,6 +4,7 @@ import { getName, getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { CircleCheck, Download, LoaderCircle, RefreshCw } from "lucide-react";
+import { useAppSettings } from "../lib/app-settings";
 import { useManualUpdate } from "../lib/updater";
 
 const GITHUB_URL = "https://github.com/ahm0xc/OneCosa";
@@ -44,8 +45,40 @@ function useAppInfo() {
   return info;
 }
 
+function SettingsSwitch({
+  label,
+  description,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className={`settings-row settings-row-switch ${disabled ? "is-disabled" : ""}`.trim()}>
+      <span className="settings-update-copy">
+        <span className="settings-label">{label}</span>
+        <span className="settings-status">{description}</span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    </label>
+  );
+}
+
 export function SettingsWindow() {
   const { name, version } = useAppInfo();
+  const { settings, loaded, update } = useAppSettings();
   const { state, checkForUpdate, installUpdate } = useManualUpdate();
 
   useEffect(() => {
@@ -105,6 +138,27 @@ export function SettingsWindow() {
           <span className="settings-label">Version</span>
           <span className="settings-value">{version || "—"}</span>
         </div>
+      </section>
+
+      <section className="settings-group" aria-label="Menu bar and Dock" aria-busy={!loaded}>
+        <SettingsSwitch
+          label="Show in menu bar"
+          description="Show the OneCosa icon in the menu bar."
+          checked={settings.showMenuBarIcon}
+          disabled={!loaded}
+          onChange={(showMenuBarIcon) => update({ showMenuBarIcon })}
+        />
+        <SettingsSwitch
+          label="Keep in Dock"
+          description={
+            settings.showMenuBarIcon
+              ? "Keep the Dock icon after you close the window."
+              : "Always on while the menu bar icon is hidden, so you can reopen the app."
+          }
+          checked={settings.keepInDock || !settings.showMenuBarIcon}
+          disabled={!loaded || !settings.showMenuBarIcon}
+          onChange={(keepInDock) => update({ keepInDock })}
+        />
       </section>
 
       <section className="settings-group" aria-label="Updates">
