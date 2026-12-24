@@ -16,6 +16,8 @@ interface FloatingMenuProps {
   closeOnScroll?: boolean;
   /** When placing above, keep the whole menu above this element (for example, the composer). */
   aboveElement?: HTMLElement | null;
+  /** Receives focus when the menu is dismissed from the keyboard. Defaults to the anchor. */
+  returnFocusEl?: HTMLElement | null;
 }
 
 interface MenuPosition {
@@ -40,6 +42,7 @@ export function FloatingMenu({
   className = "",
   closeOnScroll = true,
   aboveElement = null,
+  returnFocusEl = null,
 }: FloatingMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -109,12 +112,16 @@ export function FloatingMenu({
         event.preventDefault();
         event.stopPropagation();
         onCloseRef.current();
-        anchorEl?.focus({ preventScroll: true });
+        (returnFocusEl ?? anchorEl)?.focus({ preventScroll: true });
         return;
       }
 
       if (event.key === "Tab") {
         onCloseRef.current();
+        if (returnFocusEl) {
+          event.preventDefault();
+          returnFocusEl.focus({ preventScroll: true });
+        }
         return;
       }
 
@@ -164,7 +171,7 @@ export function FloatingMenu({
         window.removeEventListener("resize", handleResize);
       }
     };
-  }, [open, anchorEl, anchorPoint, closeOnScroll]);
+  }, [open, anchorEl, anchorPoint, closeOnScroll, returnFocusEl]);
 
   if (!open || (!anchorEl && !anchorPoint)) return null;
 

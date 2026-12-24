@@ -57,7 +57,7 @@ New tasks start with the project selected in the title-bar filter, or **No proje
 
 Press Enter or **Create** to add the task. The date resets after each add, and focus returns to the title field.
 
-`⌘K` focuses the composer from anywhere in the app.
+`⌘K` focuses the composer from anywhere in the app. While the composer is focused, `⌘P` (`Ctrl+P` on Windows) opens the project selector: arrow keys move, Enter selects, Esc dismisses, and focus returns to the task title.
 
 ### Finishing and tidying
 - Click the circle on a card (or use **Mark complete** in its menu) to complete it. The title is struck through with a sweeping line, then the card fades and collapses out before it is removed.

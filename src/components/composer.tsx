@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { ColumnId, Project, Task, TaskPatch } from "../types";
 import { classifyDate, formatShortDate } from "../lib/dates";
+import { isWindows } from "../lib/platform";
 import { DateField } from "./date-field";
-import { ProjectSelect } from "./project-select";
+import { ProjectSelect, type ProjectSelectHandle } from "./project-select";
 
 interface ComposerProps {
   today: string;
@@ -41,6 +42,7 @@ export function Composer({
   const [loadedTaskId, setLoadedTaskId] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const projectSelectRef = useRef<ProjectSelectHandle>(null);
   const wasEditingRef = useRef(false);
 
   const isEditing = editingTask !== null;
@@ -153,6 +155,17 @@ export function Composer({
   };
 
   const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+    // Cmd+P (Ctrl+P on Windows) picks a project, then hands focus back to the title.
+    const modifier = isWindows ? event.ctrlKey && !event.metaKey : event.metaKey && !event.ctrlKey;
+    if (modifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "p") {
+      event.preventDefault();
+      // Keys pressed inside the portaled menu or calendar also bubble here through React.
+      if (event.currentTarget.contains(event.target as Node)) {
+        projectSelectRef.current?.open(inputRef.current);
+      }
+      return;
+    }
+
     if (event.key !== "Escape" || !editingTask) return;
     event.preventDefault();
     event.stopPropagation();
@@ -197,6 +210,7 @@ export function Composer({
 
         <div className="composer-options">
           <ProjectSelect
+            ref={projectSelectRef}
             value={projectId}
             projects={projects}
             onChange={handleProjectChange}

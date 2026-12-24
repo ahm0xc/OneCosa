@@ -1,10 +1,16 @@
-import { useRef, useState } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Check, ChevronDown, LayoutGrid } from "lucide-react";
 import type { Project } from "../types";
 import { FloatingMenu } from "./floating-menu";
 import { ProjectAvatar } from "./brand";
 
+export interface ProjectSelectHandle {
+  /** Opens the menu; focus goes to `returnFocusEl` once a project is chosen or the menu is dismissed. */
+  open: (returnFocusEl: HTMLElement | null) => void;
+}
+
 interface ProjectSelectProps {
+  ref?: Ref<ProjectSelectHandle>;
   value: string | null;
   projects: Project[];
   onChange: (projectId: string | null) => void;
@@ -16,6 +22,7 @@ interface ProjectSelectProps {
 }
 
 export function ProjectSelect({
+  ref,
   value,
   projects,
   onChange,
@@ -26,23 +33,30 @@ export function ProjectSelect({
 }: ProjectSelectProps) {
   const [open, setOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const [returnFocusEl, setReturnFocusEl] = useState<HTMLElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const selected = projects.find((project) => project.id === value) ?? null;
   const isIcon = variant === "icon";
 
-  const toggle = () => {
-    if (open) {
-      setOpen(false);
-      return;
-    }
+  const openMenu = (returnTo: HTMLElement | null) => {
     setAnchorEl(buttonRef.current);
+    setReturnFocusEl(returnTo);
     setOpen(true);
+  };
+
+  useImperativeHandle(ref, () => ({ open: openMenu }), []);
+
+  const toggle = () => {
+    if (open) setOpen(false);
+    else openMenu(null);
   };
 
   const choose = (projectId: string | null) => {
     setOpen(false);
     onChange(projectId);
-    window.requestAnimationFrame(() => buttonRef.current?.focus({ preventScroll: true }));
+    window.requestAnimationFrame(() =>
+      (returnFocusEl ?? buttonRef.current)?.focus({ preventScroll: true }),
+    );
   };
 
   return (
@@ -87,6 +101,7 @@ export function ProjectSelect({
         width={238}
         ariaLabel="Choose a project"
         aboveElement={aboveElementRef?.current ?? null}
+        returnFocusEl={returnFocusEl}
       >
         <button
           type="button"
