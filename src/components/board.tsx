@@ -698,6 +698,15 @@ function TaskCard({
     openTaskMenu(point.x, point.y, null, point);
   };
 
+  const handleDoubleClick = (event: MouseEvent<HTMLElement>) => {
+    if (completing) return;
+    const target = event.target as Element;
+    // Ignore the card's own buttons, and the floating menu, whose events bubble here via its portal.
+    if (!event.currentTarget.contains(target) || target.closest("button")) return;
+    closeMenu();
+    onEditTask(task.id);
+  };
+
   return (
     <article
       ref={cardRef}
@@ -706,8 +715,9 @@ function TaskCard({
       }`.trim()}
       data-task-id={task.id}
       tabIndex={0}
-      aria-label={`${task.title}. Use the More actions button or right-click for actions, or drag to move.`}
+      aria-label={`${task.title}. Double-click to edit, use the More actions button or right-click for actions, or drag to move.`}
       onContextMenu={handleContextMenu}
+      onDoubleClick={handleDoubleClick}
     >
       <div className="card-main">
         <button
