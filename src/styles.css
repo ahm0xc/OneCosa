@@ -8,7 +8,7 @@
 :root {
   color-scheme: light dark;
 
-  --font-sans: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-collapse: cubic-bezier(0.32, 0.72, 0, 1);
 
@@ -348,6 +348,60 @@ img {
   align-self: stretch;
   min-width: 24px;
   pointer-events: none;
+}
+
+/* Windows: no traffic lights on the left, so the name starts at the edge, and the
+   frameless window gets its own caption buttons flush with the top-right corner. */
+:root[data-platform="windows"] .topbar {
+  height: 48px;
+  padding: 0 0 0 20px;
+}
+
+.window-controls {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  margin-left: 12px;
+}
+
+.window-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+  border-radius: 0;
+  color: var(--ink-2);
+  cursor: default;
+  transition: background-color 0.12s var(--ease), color 0.12s var(--ease);
+}
+
+.window-control svg {
+  shape-rendering: crispEdges;
+}
+
+.window-control-close svg {
+  shape-rendering: geometricPrecision;
+}
+
+.window-control:hover {
+  background: var(--soft-fill-hover);
+  color: var(--ink);
+}
+
+.window-control:active {
+  background: var(--soft-fill);
+}
+
+/* The one place OneCosa uses a hue: Windows users expect a red close button. */
+.window-control-close:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+
+.window-control-close:active {
+  background: #b3271a;
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .tooltip {
@@ -1985,7 +2039,7 @@ img {
 }
 
 /* --------------------------------------------------------------------------
-   Settings window (Cmd+,)
+   Settings window (Cmd+, on macOS, Ctrl+, on Windows)
    -------------------------------------------------------------------------- */
 
 .settings {

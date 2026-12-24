@@ -9,6 +9,7 @@ import type {
   TaskDragState,
   TaskPatch,
 } from "./types";
+import { isWindows, openSettingsWindow } from "./lib/platform";
 import { COLUMN_IDS, classifyDate, dateKeyFromDate, relocateTask } from "./lib/dates";
 import { createEmptyState, loadPersisted, makeId, savePersisted } from "./lib/state";
 import {
@@ -187,7 +188,14 @@ export default function App() {
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+      if (!(event.metaKey || event.ctrlKey)) return;
+      // Ctrl+, opens Settings on Windows; on macOS the native app menu owns Cmd+,.
+      if (isWindows && event.key === ",") {
+        event.preventDefault();
+        openSettingsWindow();
+        return;
+      }
+      if (event.key.toLowerCase() !== "k") return;
       if (document.querySelector('[aria-modal="true"]')) return;
       event.preventDefault();
       setComposerFocusKey((value) => value + 1);

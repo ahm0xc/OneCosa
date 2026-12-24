@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { LayoutGrid, Pencil, Plus, Trash2 } from "lucide-react";
+import { LayoutGrid, Pencil, Plus, Settings, Trash2 } from "lucide-react";
 import type { Project } from "../types";
 import { projectColorValue } from "../lib/state";
 import { showNativeMenu, type NativeMenuEntry } from "../lib/native-menu";
+import { isWindows, openSettingsWindow } from "../lib/platform";
 import { ProjectAvatar } from "./brand";
 import { FloatingMenu } from "./floating-menu";
 import { Tooltip } from "./tooltip";
+import { WindowControls } from "./window-controls";
 
 interface HeaderProps {
   projects: Project[];
@@ -71,7 +73,7 @@ export function Header({
       entries.push({ text: "Delete project…", action: () => onDeleteProject(projectId) });
     }
 
-    // Native macOS menu inside Tauri; web previews fall back to FloatingMenu at the pointer.
+    // Native OS menu inside Tauri; web previews fall back to FloatingMenu at the pointer.
     void showNativeMenu(x, y, entries).then((shown) => {
       if (!shown) setProjectMenu({ projectId, x, y });
     });
@@ -146,6 +148,23 @@ export function Header({
             <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </Tooltip>
+
+        {/* Windows has no app menu, so Settings and the caption buttons live in the title bar. */}
+        {isWindows ? (
+          <>
+            <Tooltip label="Settings">
+              <button
+                type="button"
+                className="titlebar-project-button titlebar-utility"
+                aria-label="Settings"
+                onClick={openSettingsWindow}
+              >
+                <Settings size={14} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </Tooltip>
+            <WindowControls />
+          </>
+        ) : null}
       </header>
 
       <FloatingMenu

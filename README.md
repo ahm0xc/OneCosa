@@ -1,6 +1,6 @@
 # OneCosa
 
-A calm, macOS-only task manager built around three fixed views: **Later**, **This Week**, and **Today**. The window has an opaque black-and-white background, and a floating composer sits above the board at the bottom center.
+A calm task manager for macOS and Windows, built around three fixed views: **Later**, **This Week**, and **Today**. The window has an opaque black-and-white background, and a floating composer sits above the board at the bottom center.
 
 Built with Tauri 2, React 19, TypeScript, and Vite. Drag and drop is handled by Atlassian's [Pragmatic drag and drop](https://github.com/atlassian/pragmatic-drag-and-drop), with its auto-scroll package for long columns.
 
@@ -70,11 +70,14 @@ The title bar shows the **OneCosa** name on the left and the project filter on t
 
 On first launch OneCosa starts empty — no starter project or tasks.
 
-All data stays on the Mac in the webview's local storage (`onecosa.state.v1`; data saved under the old `morrow.state.v1` key is migrated on load). Nothing is sent over the network.
+All data stays on your computer in the webview's local storage (`onecosa.state.v1`; data saved under the old `morrow.state.v1` key is migrated on load). Nothing is sent over the network.
 
 ## Development
 
-Requirements: macOS 13 or newer, Xcode Command Line Tools, Rust, and Bun.
+Requirements: Rust and Bun, plus
+
+- **macOS**: macOS 13 or newer and the Xcode Command Line Tools.
+- **Windows**: Windows 10 or 11 with the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) ("Desktop development with C++") and the WebView2 runtime (preinstalled on Windows 11 and current Windows 10).
 
 ```bash
 bun install
@@ -87,13 +90,15 @@ Type-check and build the frontend only:
 bun run build
 ```
 
-Build the release `.app` and `.dmg`:
+Build the release bundles (`.app` and `.dmg` on macOS, an NSIS installer on Windows):
 
 ```bash
 bun run tauri build
 ```
 
-Artifacts are written to `src-tauri/target/release/bundle/macos/OneCosa.app` and `src-tauri/target/release/bundle/dmg/`.
+Artifacts are written to `src-tauri/target/release/bundle/`: `macos/OneCosa.app` and `dmg/` on macOS, `nsis/OneCosa_<version>_x64-setup.exe` on Windows.
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds both platforms and attaches the `.dmg`, the Windows installer, the signed updater bundles and a shared `latest.json` to one draft GitHub Release.
 
 ## Native window details
 
@@ -103,9 +108,21 @@ The macOS window is configured in `src-tauri/tauri.conf.json` with bundle identi
 - There is no native vibrancy, desktop blur, or glass effect: the window background is a solid black-and-white tone (`#ffffff` light, `#161616` dark) that fills the frame. Soft alpha tints are only used for separators, hover states, and small controls layered over that opaque surface, and the composer is solid rather than blurred.
 - The interface uses Geist Sans everywhere (no serif faces), a black-and-white neutral ramp, and one high-contrast ink accent (black in light mode, white in dark mode) reserved for primary actions and date emphasis. Columns have no backgrounds of their own.
 - `dragDropEnabled: false` lets the webview handle HTML5 drag-and-drop, which powers both dragging cards between columns and dropping logo files onto the uploader.
-- Only `.app` and `.dmg` bundle targets are configured, so the app is built for macOS only.
+- The bundle targets are `.app` and `.dmg` on macOS; Windows overrides them with an NSIS installer (see below).
 
 Light and dark appearances are both supported and follow the system setting.
+
+### Windows
+
+Tauri merges `src-tauri/tauri.windows.conf.json` over the base config on Windows. The board and every dialog are the same as on macOS; only the window chrome differs:
+
+- The window is frameless (`decorations: false`) and the app draws its own 48px title bar: **OneCosa** on the left, then the project filter, `+`, a **Settings** gear, and minimize / maximize / close buttons flush with the top-right corner. The empty strip still drags the window, and double-clicking it maximizes.
+- There is no menu bar. Settings opens from the gear, from `Ctrl+,`, or from the tray icon's menu. `Ctrl+K` focuses the composer.
+- The tray icon lives in the system tray (notification area). With **Keep in system tray** on (the default), closing the window hides it and OneCosa keeps running; click the tray icon to bring it back. With it off, closing the window quits. There is no Dock setting.
+- Starting OneCosa again while it is running brings the existing window forward instead of opening a second copy.
+- Task and project menus use native Windows context menus.
+- Release builds turn off WebView2's browser behaviour (the Back / Refresh / Print right-click menu and shortcuts like `Ctrl+R` and `Ctrl+P`).
+- The installer is a per-user NSIS setup (`installMode: currentUser`), so it needs no administrator rights, and it is also what the in-app updater downloads.
 
 ## Project layout
 
@@ -116,11 +133,13 @@ src/
   types.ts                Project, Task, and Column types
   lib/dates.ts            local-date helpers and the date ↔ column rules
   lib/state.ts            local storage, starter data, logo processing
-  lib/nativeMenu.ts       native macOS NSMenu helper (Tauri) with web fallback
+  lib/nativeMenu.ts       native OS menu helper (Tauri) with web fallback
+  lib/platform.ts         macOS / Windows detection and Windows-only webview guards
   lib/nativeTaskMenu.ts   task card menu entries (three-dot button, right-click)
   components/
     Header.tsx            title-bar project filter, context menu, New project
     Tooltip.tsx           zero-delay portaled tooltip
+    WindowControls.tsx    minimize / maximize / close buttons for the Windows title bar
     Board.tsx             fixed columns, cards, Pragmatic drag/drop, landing slot
     Composer.tsx          floating task composer (title, project selector, due-date ghost icon, Create)
     Dialogs.tsx           task edit, project create/edit, and delete confirm
@@ -133,5 +152,6 @@ src/
     Brand.tsx             project avatars
 src-tauri/
   tauri.conf.json         window material, title bar, bundle config
-  src/lib.rs              minimal Tauri entry point
+  tauri.windows.conf.json Windows overrides: frameless window, NSIS installer
+  src/lib.rs              settings window, tray icon, per-platform close behaviour
 ```

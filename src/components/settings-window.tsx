@@ -5,6 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { CircleCheck, Download, LoaderCircle, RefreshCw } from "lucide-react";
 import { useAppSettings } from "../lib/app-settings";
+import { isWindows } from "../lib/platform";
 import { useManualUpdate } from "../lib/updater";
 
 const GITHUB_URL = "https://github.com/ahm0xc/OneCosa";
@@ -83,9 +84,10 @@ export function SettingsWindow() {
 
   useEffect(() => {
     document.title = "Settings";
-    // Cmd+W / Escape close the window like any native settings window.
+    // Cmd+W (Ctrl+W on Windows) / Escape close the window like any native settings window.
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" || (event.key === "w" && event.metaKey)) {
+      const closeChord = event.key.toLowerCase() === "w" && (isWindows ? event.ctrlKey : event.metaKey);
+      if (event.key === "Escape" || closeChord) {
         event.preventDefault();
         if (isTauri()) {
           void getCurrentWindow().close();
@@ -140,15 +142,26 @@ export function SettingsWindow() {
         </div>
       </section>
 
-      <section className="settings-group" aria-label="Menu bar and Dock" aria-busy={!loaded}>
+      <section
+        className="settings-group"
+        aria-label={isWindows ? "System tray" : "Menu bar and Dock"}
+        aria-busy={!loaded}
+      >
         <SettingsSwitch
-          label="Show in menu bar"
-          description="Show the OneCosa icon in the menu bar."
+          label={isWindows ? "Keep in system tray" : "Show in menu bar"}
+          description={
+            isWindows
+              ? settings.showMenuBarIcon
+                ? "Closing the window keeps OneCosa running in the tray."
+                : "Closing the window quits OneCosa."
+              : "Show the OneCosa icon in the menu bar."
+          }
           checked={settings.showMenuBarIcon}
           disabled={!loaded}
           onChange={(showMenuBarIcon) => update({ showMenuBarIcon })}
         />
-        <SettingsSwitch
+        {/* Windows has no Dock: with the tray icon off, closing the window quits. */}
+        {isWindows ? null : <SettingsSwitch
           label="Keep in Dock"
           description={
             settings.showMenuBarIcon
@@ -158,7 +171,7 @@ export function SettingsWindow() {
           checked={settings.keepInDock || !settings.showMenuBarIcon}
           disabled={!loaded || !settings.showMenuBarIcon}
           onChange={(keepInDock) => update({ keepInDock })}
-        />
+        />}
       </section>
 
       <section className="settings-group" aria-label="Updates">

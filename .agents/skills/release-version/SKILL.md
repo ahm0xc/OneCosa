@@ -1,13 +1,13 @@
 ---
 name: release-version
-description: Cut a new OneCosa release. Bumps the version (patch by default, minor or major only when the user explicitly asks), writes user-facing release notes from the commits since the last release, tags and pushes so the GitHub Actions workflow builds the macOS app, then publishes the GitHub Release with the notes. Use when the user asks to release, ship, publish a version, or cut a release.
+description: Cut a new OneCosa release. Bumps the version (patch by default, minor or major only when the user explicitly asks), writes user-facing release notes from the commits since the last release, tags and pushes so the GitHub Actions workflow builds the macOS and Windows apps, then publishes the GitHub Release with the notes. Use when the user asks to release, ship, publish a version, or cut a release.
 ---
 
 # Release a new version of OneCosa
 
-OneCosa is a Tauri v2 macOS app. Pushing a `v*` tag triggers
+OneCosa is a Tauri v2 app for macOS and Windows. Pushing a `v*` tag triggers
 `.github/workflows/release.yml`, which builds the app and creates a **draft**
-GitHub Release with the `.dmg`, the signed updater bundle and `latest.json` attached. The
+GitHub Release with the macOS `.dmg`, the Windows `-setup.exe`, the signed updater bundles and `latest.json` attached. The
 build is signed with the `TAURI_SIGNING_PRIVATE_KEY` repo secret so installed apps can verify updates. This skill does everything
 around that: choose the version, update the files, write the notes, tag, push,
 and publish.
@@ -151,7 +151,7 @@ When it succeeds, verify the draft release has the assets:
 gh release view vNEW_VERSION --json isDraft,assets --jq '{isDraft, assets: [.assets[].name]}'
 ```
 
-It must contain a `.dmg`, an `.app.tar.gz` with its `.sig`, and `latest.json`. The installed
+It must contain a `.dmg`, an `.app.tar.gz` with its `.sig`, a Windows `-setup.exe` with its `.sig`, and `latest.json` (which must list both `darwin-*` and `windows-x86_64` platforms). The installed
 app reads `latest.json` to find updates, and it only becomes reachable once the release is
 published, so a draft release reaches no one. Then set the notes and publish:
 

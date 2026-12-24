@@ -1,36 +1,45 @@
-// OneCosa is a macOS-only Tauri app. The opaque window setup is configured in
-// tauri.conf.json and almost all app logic lives in the React frontend. The Rust
-// side adds the native "Settings…" menu item (Cmd+,), the window it opens and the
-// menu bar (tray) icon, plus the two preferences that control where the app shows up
-// (menu bar and Dock).
+// OneCosa is a Tauri app for macOS and Windows. The window setup is configured in
+// tauri.conf.json (tauri.windows.conf.json holds the Windows overrides) and almost all
+// app logic lives in the React frontend. The Rust side adds the Settings window, the
+// menu bar / system tray icon, and the preferences that control where the app shows up.
+//
+// macOS: "Settings…" (Cmd+,) sits in the app menu, and closing the board hides it while
+// the app keeps running in the menu bar and, optionally, the Dock.
+// Windows: there is no menu bar. The frontend draws its own title bar and opens Settings
+// through the `open_settings_window` command; closing the board hides it to the system
+// tray, or quits the app when the tray icon is turned off.
 
 use std::{fs, path::PathBuf, sync::Mutex};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
-    image::Image,
-    menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem},
+    AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
+#[cfg(target_os = "macos")]
+use tauri::{RunEvent, image::Image, menu::MenuItemKind};
 
 const MAIN_WINDOW: &str = "main";
 const SETTINGS_WINDOW: &str = "settings";
+#[cfg(target_os = "macos")]
 const SETTINGS_MENU_ID: &str = "settings";
 const TRAY_OPEN_ID: &str = "tray-open";
 const TRAY_SETTINGS_ID: &str = "tray-settings";
 const TRAY_QUIT_ID: &str = "tray-quit";
 const TRAY_ID: &str = "main";
 const SETTINGS_FILE: &str = "settings.json";
+/// Windows shows one preference fewer (there is no Dock row), so its window is shorter.
+const SETTINGS_HEIGHT: f64 = if cfg!(target_os = "macos") { 650.0 } else { 584.0 };
 
 /// Preferences that live on the Rust side because they are applied at launch, before any
 /// webview exists. The settings window reads and writes them through the commands below.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Settings {
-    /// Show the OneCosa icon in the macOS menu bar.
+    /// Show the OneCosa icon in the macOS menu bar or the Windows system tray.
     show_menu_bar_icon: bool,
-    /// Keep the Dock icon after the last window is closed.
+    /// Keep the Dock icon after the last window is closed. macOS only.
     keep_in_dock: bool,
 }
 
@@ -68,6 +77,7 @@ fn current_settings(app: &AppHandle) -> Settings {
 
 /// Whether one of the app's windows is on screen. A minimized window counts, because it
 /// lives in the Dock and the Dock icon has to stay for it.
+#[cfg(target_os = "macos")]
 fn window_is_showing(app: &AppHandle, label: &str) -> bool {
     app.get_webview_window(label).is_some_and(|window| {
         window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false)
@@ -82,6 +92,7 @@ fn window_is_showing(app: &AppHandle, label: &str) -> bool {
 ///
 /// `closing` names a window that is on its way out and should not be counted, because
 /// hide/destroy may not have taken effect yet when this runs.
+#[cfg(target_os = "macos")]
 fn sync_dock(app: &AppHandle, closing: Option<&str>) {
     let settings = current_settings(app);
     let any_window = [MAIN_WINDOW, SETTINGS_WINDOW]
@@ -90,6 +101,18 @@ fn sync_dock(app: &AppHandle, closing: Option<&str>) {
         .any(|label| window_is_showing(app, label));
     let visible = any_window || settings.keep_in_dock || !settings.show_menu_bar_icon;
     let _ = app.set_dock_visibility(visible);
+}
+
+/// Only macOS has a Dock icon to show and hide.
+#[cfg(not(target_os = "macos"))]
+fn sync_dock(_app: &AppHandle, _closing: Option<&str>) {}
+
+/// Puts the Dock icon back before a window is shown, or macOS won't give it focus.
+fn show_dock(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_dock_visibility(true);
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
 }
 
 fn sync_tray(app: &AppHandle) {
@@ -113,13 +136,34 @@ fn update_settings(
     save_settings(&app, &settings)?;
     sync_tray(&app);
     sync_dock(&app, None);
+    // Without a tray icon a hidden board could not be reached again on Windows.
+    #[cfg(not(target_os = "macos"))]
+    if !settings.show_menu_bar_icon {
+        reveal_main_if_hidden(&app);
+    }
     Ok(settings)
+}
+
+/// Opens the settings window from the frontend (the title-bar button and Ctrl+, on Windows).
+/// It is async on purpose: a sync command runs on the main thread, and creating a window
+/// from there deadlocks on Windows.
+#[tauri::command]
+async fn open_settings_window(app: AppHandle) {
+    open_settings(&app);
+}
+
+#[cfg(not(target_os = "macos"))]
+fn reveal_main_if_hidden(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        if !window.is_visible().unwrap_or(true) {
+            let _ = window.show();
+        }
+    }
 }
 
 /// Brings the main board window back, whether it was hidden, minimized or buried.
 fn show_main(app: &AppHandle) {
-    // The Dock icon has to be back before the window, or macOS won't give it focus.
-    let _ = app.set_dock_visibility(true);
+    show_dock(app);
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.unminimize();
         let _ = window.show();
@@ -127,8 +171,9 @@ fn show_main(app: &AppHandle) {
     }
 }
 
-/// The menu bar icon. It is a template image (black plus alpha), so macOS tints it to
-/// match the menu bar in light mode, dark mode and over any wallpaper.
+/// The menu bar / system tray icon. On macOS it is a template image (black plus alpha),
+/// so the system tints it to match the menu bar in light mode, dark mode and over any
+/// wallpaper. Windows does not tint tray icons, so it gets the full-color app icon.
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(
         app,
@@ -140,8 +185,16 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
 
-    TrayIconBuilder::with_id(TRAY_ID)
-        .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
+    let builder = TrayIconBuilder::with_id(TRAY_ID);
+    #[cfg(target_os = "macos")]
+    let builder = builder.icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?);
+    #[cfg(not(target_os = "macos"))]
+    let builder = match app.default_window_icon() {
+        Some(icon) => builder.icon(icon.clone()),
+        None => builder,
+    };
+
+    builder
         .tooltip("OneCosa")
         .menu(&menu)
         // A left click opens the board; the menu is on right click.
@@ -170,7 +223,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 /// Shows the settings window, creating it the first time and focusing it afterwards.
 fn open_settings(app: &AppHandle) {
     // The settings window needs the Dock icon too while it is open.
-    let _ = app.set_dock_visibility(true);
+    show_dock(app);
     if let Some(window) = app.get_webview_window(SETTINGS_WINDOW) {
         let _ = window.unminimize();
         let _ = window.show();
@@ -186,7 +239,7 @@ fn open_settings(app: &AppHandle) {
         WebviewUrl::App("index.html?view=settings".into()),
     )
     .title("Settings")
-    .inner_size(460.0, 650.0)
+    .inner_size(460.0, SETTINGS_HEIGHT)
     .resizable(false)
     .minimizable(false)
     .maximizable(false)
@@ -199,6 +252,7 @@ fn open_settings(app: &AppHandle) {
 }
 
 /// The stock macOS menu with "Settings…" (Cmd+,) added under the app menu's "About".
+#[cfg(target_os = "macos")]
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::default(app)?;
     let settings = MenuItem::with_id(app, SETTINGS_MENU_ID, "Settings…", true, Some("CmdOrCtrl+,"))?;
@@ -212,12 +266,33 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    // Starting OneCosa again while it sits in the tray brings the running board back
+    // instead of opening a second copy. macOS already does this on its own.
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        show_main(app);
+    }));
+
+    // Only macOS gets a menu bar; on Windows it would add a File/Edit/View strip to
+    // every window.
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(|app| build_menu(app)).on_menu_event(|app, event| {
+        if event.id() == SETTINGS_MENU_ID {
+            open_settings(app);
+        }
+    });
+
+    let app = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .menu(|app| build_menu(app))
-        .invoke_handler(tauri::generate_handler![get_settings, update_settings])
+        .invoke_handler(tauri::generate_handler![
+            get_settings,
+            update_settings,
+            open_settings_window
+        ])
         .setup(|app| {
             let handle = app.handle();
             app.manage(SettingsState(Mutex::new(load_settings(handle))));
@@ -231,6 +306,15 @@ pub fn run() {
                 // Closing the board hides it instead of quitting, so the app keeps
                 // running. Cmd+Q and the tray's Quit still exit.
                 (MAIN_WINDOW, WindowEvent::CloseRequested { api, .. }) => {
+                    // Windows has no Dock to come back from: with the tray icon off,
+                    // closing the board closes it for real and the app quits.
+                    #[cfg(not(target_os = "macos"))]
+                    if !current_settings(app).show_menu_bar_icon {
+                        if let Some(settings) = app.get_webview_window(SETTINGS_WINDOW) {
+                            let _ = settings.destroy();
+                        }
+                        return;
+                    }
                     api.prevent_close();
                     let _ = window.hide();
                     sync_dock(app, Some(MAIN_WINDOW));
@@ -242,18 +326,14 @@ pub fn run() {
                 _ => {}
             }
         })
-        .on_menu_event(|app, event| {
-            if event.id() == SETTINGS_MENU_ID {
-                open_settings(app);
-            }
-        })
         .build(tauri::generate_context!())
         .expect("error while building OneCosa");
 
-    app.run(|app, event| {
+    app.run(|_app, _event| {
         // Clicking the Dock icon while the board is hidden brings it back.
-        if let RunEvent::Reopen { has_visible_windows: false, .. } = event {
-            show_main(app);
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Reopen { has_visible_windows: false, .. } = _event {
+            show_main(_app);
         }
     });
 }
