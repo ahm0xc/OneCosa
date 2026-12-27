@@ -8,12 +8,25 @@
 // Windows: there is no menu bar. The frontend draws its own title bar and opens Settings
 // through the `open_settings_window` command; closing the board hides it to the system
 // tray, or quits the app when the tray icon is turned off.
+//
+// Tasks and projects are saved to a file by store.rs. `onecosa --mcp` skips the app
+// entirely and serves that file to AI assistants (mcp.rs).
 
-use std::{fs, path::PathBuf, sync::Mutex};
+mod board;
+mod mcp;
+mod store;
+
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    thread,
+    time::Duration,
+};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -29,8 +42,12 @@ const TRAY_SETTINGS_ID: &str = "tray-settings";
 const TRAY_QUIT_ID: &str = "tray-quit";
 const TRAY_ID: &str = "main";
 const SETTINGS_FILE: &str = "settings.json";
+/// Sent to the board when something else, such as the MCP server, changed the tasks.
+const STATE_CHANGED_EVENT: &str = "state-changed";
+/// The argument that starts the MCP server instead of the app.
+pub const MCP_FLAG: &str = "--mcp";
 /// Windows shows one preference fewer (there is no Dock row), so its window is shorter.
-const SETTINGS_HEIGHT: f64 = if cfg!(target_os = "macos") { 650.0 } else { 584.0 };
+const SETTINGS_HEIGHT: f64 = if cfg!(target_os = "macos") { 734.0 } else { 668.0 };
 
 /// Preferences that live on the Rust side because they are applied at launch, before any
 /// webview exists. The settings window reads and writes them through the commands below.
@@ -142,6 +159,83 @@ fn update_settings(
         reveal_main_if_hidden(&app);
     }
     Ok(settings)
+}
+
+/// Where the tasks are saved, and the last `rev` of that file the board knows about.
+struct BoardStore {
+    dir: PathBuf,
+    seen_rev: Mutex<u64>,
+}
+
+/// The state commands are async so the file work stays off the main thread.
+#[tauri::command]
+async fn load_state(store: State<'_, Arc<BoardStore>>) -> Result<store::AppState, String> {
+    let mut seen = store.seen_rev.lock().map_err(|error| error.to_string())?;
+    let state = store::read_or_reset(&store.dir)?;
+    *seen = state.rev;
+    Ok(state)
+}
+
+#[tauri::command]
+async fn save_state(
+    store: State<'_, Arc<BoardStore>>,
+    state: store::AppState,
+    base_rev: u64,
+) -> Result<store::SaveOutcome, String> {
+    let mut seen = store.seen_rev.lock().map_err(|error| error.to_string())?;
+    let outcome = store::save_if_current(&store.dir, state, base_rev)?;
+    *seen = outcome.rev;
+    Ok(outcome)
+}
+
+/// Brings over the tasks an older version kept in the webview's local storage.
+#[tauri::command]
+async fn import_state(
+    store: State<'_, Arc<BoardStore>>,
+    state: store::AppState,
+) -> Result<store::AppState, String> {
+    let mut seen = store.seen_rev.lock().map_err(|error| error.to_string())?;
+    let merged = store::import(&store.dir, state)?;
+    *seen = merged.rev;
+    Ok(merged)
+}
+
+/// How an AI assistant starts the MCP server: this same program with `--mcp`.
+#[derive(Serialize)]
+struct McpCommand {
+    command: String,
+    args: [&'static str; 1],
+}
+
+#[tauri::command]
+fn mcp_command() -> Result<McpCommand, String> {
+    let path = std::env::current_exe().map_err(|error| error.to_string())?;
+    Ok(McpCommand { command: path.to_string_lossy().into_owned(), args: [MCP_FLAG] })
+}
+
+/// Tells the board when the state file was changed by someone else. The file is small and
+/// only its modified time is checked, so polling is cheap and needs no file watcher.
+fn watch_state(app: AppHandle, store: Arc<BoardStore>) {
+    thread::spawn(move || {
+        let mut last = store::modified(&store.dir);
+        loop {
+            thread::sleep(Duration::from_millis(700));
+            let modified = store::modified(&store.dir);
+            if modified == last {
+                continue;
+            }
+            last = modified;
+            let Ok(state) = store::read(&store.dir) else { continue };
+            {
+                let Ok(mut seen) = store.seen_rev.lock() else { continue };
+                if *seen == state.rev {
+                    continue;
+                }
+                *seen = state.rev;
+            }
+            let _ = app.emit_to(MAIN_WINDOW, STATE_CHANGED_EVENT, &state);
+        }
+    });
 }
 
 /// Opens the settings window from the frontend (the title-bar button and Ctrl+, on Windows).
@@ -264,6 +358,21 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     Ok(menu)
 }
 
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
+/// Runs the MCP server on stdin and stdout until the assistant closes them.
+pub fn run_mcp() {
+    match store::data_dir(&context().config().identifier) {
+        Ok(dir) => mcp::serve(&dir),
+        Err(error) => {
+            eprintln!("OneCosa can't find its data folder: {error}");
+            std::process::exit(1);
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -291,13 +400,24 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             update_settings,
-            open_settings_window
+            open_settings_window,
+            load_state,
+            save_state,
+            import_state,
+            mcp_command
         ])
         .setup(|app| {
             let handle = app.handle();
             app.manage(SettingsState(Mutex::new(load_settings(handle))));
             build_tray(handle)?;
             sync_tray(handle);
+
+            let store = Arc::new(BoardStore {
+                dir: store::data_dir(&app.config().identifier)?,
+                seen_rev: Mutex::new(0),
+            });
+            app.manage(store.clone());
+            watch_state(handle.clone(), store);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -326,7 +446,7 @@ pub fn run() {
                 _ => {}
             }
         })
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("error while building OneCosa");
 
     app.run(|_app, _event| {

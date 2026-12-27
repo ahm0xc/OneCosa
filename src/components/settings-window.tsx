@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getName, getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { CircleCheck, Download, LoaderCircle, RefreshCw } from "lucide-react";
+import { Check, CircleCheck, Copy, Download, LoaderCircle, RefreshCw } from "lucide-react";
 import { useAppSettings } from "../lib/app-settings";
 import { isWindows } from "../lib/platform";
 import { useManualUpdate } from "../lib/updater";
@@ -46,6 +46,36 @@ function useAppInfo() {
   return info;
 }
 
+/**
+ * Copies the entry an AI assistant needs in its MCP settings to start OneCosa's MCP server,
+ * which is this same app run with `--mcp`.
+ */
+function useMcpConfigCopy() {
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+
+  useEffect(() => {
+    if (status === "idle") return;
+    const timer = window.setTimeout(() => setStatus("idle"), 4000);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
+  const copy = async () => {
+    try {
+      const server = isTauri()
+        ? await invoke<{ command: string; args: string[] }>("mcp_command")
+        : { command: "/Applications/OneCosa.app/Contents/MacOS/onecosa", args: ["--mcp"] };
+      const config = { mcpServers: { onecosa: server } };
+      await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
+      setStatus("copied");
+    } catch (error) {
+      console.error("Couldn't copy the MCP config", error);
+      setStatus("failed");
+    }
+  };
+
+  return { status, copy };
+}
+
 function SettingsSwitch({
   label,
   description,
@@ -81,6 +111,7 @@ export function SettingsWindow() {
   const { name, version } = useAppInfo();
   const { settings, loaded, update } = useAppSettings();
   const { state, checkForUpdate, installUpdate } = useManualUpdate();
+  const mcp = useMcpConfigCopy();
 
   useEffect(() => {
     document.title = "Settings";
@@ -172,6 +203,33 @@ export function SettingsWindow() {
           disabled={!loaded || !settings.showMenuBarIcon}
           onChange={(keepInDock) => update({ keepInDock })}
         />}
+      </section>
+
+      <section className="settings-group" aria-label="AI assistants">
+        <div className="settings-row settings-row-update">
+          <div className="settings-update-copy">
+            <span className="settings-label">AI assistants</span>
+            <span
+              className={`settings-status ${mcp.status === "failed" ? "is-error" : ""}`.trim()}
+              role="status"
+              aria-live="polite"
+            >
+              {mcp.status === "copied"
+                ? "Copied. Paste it into your MCP settings."
+                : mcp.status === "failed"
+                  ? "Couldn't copy the config."
+                  : "Connect Claude and other MCP clients."}
+            </span>
+          </div>
+          <button type="button" className="button-secondary" onClick={() => void mcp.copy()}>
+            {mcp.status === "copied" ? (
+              <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+            ) : (
+              <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+            )}
+            <span>Copy config</span>
+          </button>
+        </div>
       </section>
 
       <section className="settings-group" aria-label="Updates">
