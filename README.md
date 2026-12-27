@@ -70,7 +70,79 @@ The title bar shows the **OneCosa** name on the left and the project filter on t
 
 On first launch OneCosa starts empty — no starter project or tasks.
 
-All data stays on your computer in the webview's local storage (`onecosa.state.v1`; data saved under the old `morrow.state.v1` key is migrated on load). Nothing is sent over the network.
+All data stays on your computer. Tasks and projects are saved to `state.json` in the app's data folder, next to `settings.json`: `~/Library/Application Support/io.somossa.onecosa/` on macOS and `%APPDATA%\io.somossa.onecosa\` on Windows. Nothing is sent over the network.
+
+Versions before 0.1.8 kept the board in the webview's local storage (`onecosa.state.v1`, or the older `morrow.state.v1`). The first launch of a newer version copies it into `state.json` and leaves the old entry in place as a backup.
+
+## AI assistants (MCP)
+
+OneCosa includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude and other AI assistants can read and manage your board. The server is the app itself, started with `--mcp`: it talks to the assistant over stdin and stdout, opens no window and no network port, and works on the same `state.json`. OneCosa does not have to be running, and when it is, the board updates within a second of each change.
+
+### Connecting an assistant
+
+The app needs to be installed, but it does not need to be open.
+
+1. Open **Settings** in OneCosa (`⌘,` on macOS, the gear or `Ctrl+,` on Windows) and click **Copy config**. This copies the entry below with the right path for your computer.
+
+   ```json
+   {
+     "mcpServers": {
+       "onecosa": {
+         "command": "/Applications/OneCosa.app/Contents/MacOS/onecosa",
+         "args": ["--mcp"]
+       }
+     }
+   }
+   ```
+
+2. Add it to your assistant:
+
+   - **Claude Code** — run this in a terminal, using the `command` path from the copied config. `--scope user` makes it available in every project.
+
+     ```bash
+     claude mcp add --scope user onecosa -- /Applications/OneCosa.app/Contents/MacOS/onecosa --mcp
+     ```
+
+   - **Claude Desktop** — open **Settings → Developer → Edit Config** and paste the entry into `claude_desktop_config.json` (`~/Library/Application Support/Claude/` on macOS, `%APPDATA%\Claude\` on Windows). Then quit and reopen Claude Desktop.
+   - **Cursor** — paste the entry into `~/.cursor/mcp.json`, or `.cursor/mcp.json` inside one project.
+   - **Any other MCP client** — add a local (stdio) server with the copied `command` and the single argument `--mcp`.
+
+   If the file already has an `mcpServers` block, add only the `"onecosa": { … }` part inside it.
+
+3. Ask the assistant something like "What's on my OneCosa board today?" or "Add 'Send the invoice' to OneCosa for Friday". It should call `list_tasks` or `create_task`, and the board updates if it is open.
+
+On Windows the path is normally `%LOCALAPPDATA%\OneCosa\onecosa.exe`. In JSON, write each backslash twice (`"C:\\Users\\you\\AppData\\Local\\OneCosa\\onecosa.exe"`); **Copy config** does this for you.
+
+### If it does not connect
+
+- **The assistant shows no OneCosa tools.** Restart the assistant after editing its config. In Claude Code, `claude mcp list` shows whether the server started.
+- **"Command not found" or the server fails to start.** The path is wrong, usually because the app was moved. Click **Copy config** again and replace the entry.
+- **Check the server by hand.** Run the command in a terminal and paste the line below. A JSON reply listing ten tools means the server works and the problem is in the assistant's config.
+
+  ```bash
+  echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | /Applications/OneCosa.app/Contents/MacOS/onecosa --mcp
+  ```
+
+- **A development build shows a different board.** `bun run tauri dev` uses its own data folder (`io.somossa.onecosa.dev`), and its **Copy config** points at the dev binary.
+
+### Tools
+
+| Tool | What it does |
+| --- | --- |
+| `list_tasks` | Lists tasks with today's date; filters by column, project, title text, and open or completed |
+| `create_task` | Adds a task at the top of its column; a due date decides the column |
+| `update_task` | Changes an open task's title, project, or due date |
+| `move_task` | Moves a task to a column or a position in it; the due date follows, as it does when dragging |
+| `complete_task` | Marks a task complete |
+| `delete_task` | Deletes a task |
+| `list_projects` | Lists projects with their open task counts |
+| `create_project` | Creates a project with a name and color |
+| `update_project` | Renames a project or changes its color |
+| `delete_project` | Deletes a project; its tasks stay, with no project |
+
+Projects can be named or given by id. Logos can only be set in the app.
+
+If you and an assistant change the board in the same second, the assistant's change is kept and yours is dropped; the board then shows what was saved.
 
 ## Development
 
@@ -132,7 +204,8 @@ src/
   styles.css              design tokens, opaque background, layout, motion
   types.ts                Project, Task, and Column types
   lib/dates.ts            local-date helpers and the date ↔ column rules
-  lib/state.ts            local storage, starter data, logo processing
+  lib/state.ts            saved-data checks, local storage (browser preview), logo processing
+  lib/sync.ts             loads and saves the state file, takes over outside changes
   lib/nativeMenu.ts       native OS menu helper (Tauri) with web fallback
   lib/platform.ts         macOS / Windows detection and Windows-only webview guards
   lib/nativeTaskMenu.ts   task card menu entries (three-dot button, right-click)
@@ -154,4 +227,7 @@ src-tauri/
   tauri.conf.json         window material, title bar, bundle config
   tauri.windows.conf.json Windows overrides: frameless window, NSIS installer
   src/lib.rs              settings window, tray icon, per-platform close behaviour
+  src/store.rs            the state file: locking, revisions, atomic writes
+  src/board.rs            date ↔ column rules and task/project actions for the MCP server
+  src/mcp.rs              the MCP server (`onecosa --mcp`), JSON-RPC over stdio
 ```

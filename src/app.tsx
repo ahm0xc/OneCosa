@@ -11,7 +11,8 @@ import type {
 } from "./types";
 import { isWindows, openSettingsWindow } from "./lib/platform";
 import { COLUMN_IDS, classifyDate, dateKeyFromDate, relocateTask } from "./lib/dates";
-import { createEmptyState, loadPersisted, makeId, savePersisted } from "./lib/state";
+import { makeId } from "./lib/state";
+import { useStateSync } from "./lib/sync";
 import {
   playTaskCreated,
   playTaskDeleted,
@@ -118,10 +119,8 @@ function useTodayKey(): string {
   return today;
 }
 
-export default function App() {
+export default function App({ initial }: { initial: PersistedState }) {
   const today = useTodayKey();
-
-  const [initial] = useState<PersistedState>(() => loadPersisted() ?? createEmptyState());
 
   const [projects, setProjects] = useState<Project[]>(initial.projects);
   const [tasks, setTasks] = useState<Task[]>(initial.tasks);
@@ -151,9 +150,12 @@ export default function App() {
     }
   }, [activeProjectId, projects]);
 
-  useEffect(() => {
-    savePersisted({ version: 1, projects, tasks, activeProjectId });
-  }, [projects, tasks, activeProjectId]);
+  // Saves every change, and takes over tasks and projects changed outside the window,
+  // for example by an AI assistant through the MCP server.
+  useStateSync(projects, tasks, activeProjectId, (saved) => {
+    setProjects(saved.projects);
+    setTasks(saved.tasks);
+  });
 
   // Dropping an image outside a logo field should never navigate the webview to that file.
   useEffect(() => {

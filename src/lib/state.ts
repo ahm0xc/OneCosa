@@ -94,6 +94,29 @@ function readStoredTask(value: unknown, projectIds: Set<string>): Task | null {
   };
 }
 
+/** Checks saved data, from local storage or the app's state file, and drops anything malformed. */
+export function parsePersisted(parsed: unknown): PersistedState | null {
+  if (!isRecord(parsed) || parsed.version !== 1) return null;
+  if (!Array.isArray(parsed.projects) || !Array.isArray(parsed.tasks)) return null;
+
+  const projects = parsed.projects
+    .map(readStoredProject)
+    .filter((project): project is Project => project !== null);
+  const projectIds = new Set(projects.map((project) => project.id));
+  const tasks = parsed.tasks
+    .map((task) => readStoredTask(task, projectIds))
+    .filter((task): task is Task => task !== null);
+
+  let activeProjectId =
+    typeof parsed.activeProjectId === "string" ? parsed.activeProjectId : "all";
+  if (activeProjectId !== "all" && !projectIds.has(activeProjectId)) {
+    activeProjectId = "all";
+  }
+
+  return { version: 1, projects, tasks, activeProjectId };
+}
+
+/** Reads the board from local storage: the browser preview's store, and where versions before 0.1.8 kept it. */
 export function loadPersisted(): PersistedState | null {
   try {
     let raw = window.localStorage.getItem(STORAGE_KEY);
@@ -108,25 +131,7 @@ export function loadPersisted(): PersistedState | null {
     }
     if (!raw) return null;
 
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed) || parsed.version !== 1) return null;
-    if (!Array.isArray(parsed.projects) || !Array.isArray(parsed.tasks)) return null;
-
-    const projects = parsed.projects
-      .map(readStoredProject)
-      .filter((project): project is Project => project !== null);
-    const projectIds = new Set(projects.map((project) => project.id));
-    const tasks = parsed.tasks
-      .map((task) => readStoredTask(task, projectIds))
-      .filter((task): task is Task => task !== null);
-
-    let activeProjectId =
-      typeof parsed.activeProjectId === "string" ? parsed.activeProjectId : "all";
-    if (activeProjectId !== "all" && !projectIds.has(activeProjectId)) {
-      activeProjectId = "all";
-    }
-
-    return { version: 1, projects, tasks, activeProjectId };
+    return parsePersisted(JSON.parse(raw));
   } catch {
     return null;
   }
